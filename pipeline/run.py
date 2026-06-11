@@ -19,7 +19,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from pipeline.ingest import load_pipeline
 from pipeline.classify import classify_leads
-from pipeline.score import score_resellers, score_stores
+from pipeline.score import score_resellers, score_stores, flag_reengage
 from pipeline.actions import determine_actions
 from pipeline.state import apply_state, update_state
 from pipeline.dashboard import build_dashboard
@@ -36,7 +36,8 @@ RUNSHEET_COLS = [
     "lead_id", "channel_type", "handle", "store_name", "stage",
     "next_action", "message_channel", "message_draft",
     "priority_score", "visit_priority", "city_cluster",
-    "dm_today", "skip_today", "already_handled", "source_tab",
+    "score_reason", "pipeline_value_gbp",
+    "dm_today", "reengage_today", "skip_today", "already_handled", "source_tab",
 ]
 
 
@@ -67,8 +68,13 @@ def main():
     print(f"✓ {reseller_count} resellers / {store_count} stores")
 
     # 3. Score
-    df = score_resellers(df, today=datetime.combine(today, datetime.min.time()))
+    today_dt = datetime.combine(today, datetime.min.time())
+    df = score_resellers(df, today=today_dt)
     df = score_stores(df)
+    df = flag_reengage(df, today=today_dt)
+
+    # Derived column: estimated annual pipeline value per lead
+    df["pipeline_value_gbp"] = df["est_monthly_spend_gbp"] * 12
 
     # 4. Actions
     df = determine_actions(df)
@@ -87,10 +93,16 @@ def main():
     call_count = df[
         (df["message_channel"] == "call") & (~df["skip_today"])
     ].shape[0]
+    reengage_count = int(df["reengage_today"].sum())
+
+    active_mask = ~df["stage"].isin(["closed_won", "closed_lost"])
+    total_pipeline_value = float(df.loc[active_mask, "pipeline_value_gbp"].sum())
 
     print(f"✓ {active_dms} DMs queued for today")
     print(f"✓ {store_emails} store emails queued")
     print(f"✓ {call_count} call notes generated")
+    print(f"✓ {reengage_count} warm leads gone quiet — re-engage today")
+    print(f"✓ £{total_pipeline_value:,.0f} in estimated annual pipeline value across active leads")
 
     # 6. Save runsheet CSV
     runsheet_path = OUTPUT_DIR / f"runsheet_{today_str}.csv"
@@ -101,7 +113,7 @@ def main():
 
     # 7. Save dashboard HTML
     dashboard_path = OUTPUT_DIR / f"dashboard_{today_str}.html"
-    build_dashboard(df, dashboard_path, today_str)
+    build_dashboard(df, dashboard_path, today_str, pipeline_value_total=total_pipeline_value)
     print(f"✓ Dashboard saved to {dashboard_path}")
 
     # 8. Update state for next run
