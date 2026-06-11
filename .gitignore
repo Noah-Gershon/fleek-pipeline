@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+*.pyo
+data/
+output/runsheet_*.csv
+output/dashboard_*.html
+.DS_Store
