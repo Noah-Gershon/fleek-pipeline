@@ -36,7 +36,7 @@ RUNSHEET_COLS = [
     "lead_id", "channel_type", "handle", "store_name", "stage",
     "next_action", "message_channel", "message_draft",
     "priority_score", "visit_priority", "city_cluster",
-    "dm_today", "skip_today", "already_handled",
+    "dm_today", "skip_today", "already_handled", "source_tab",
 ]
 
 

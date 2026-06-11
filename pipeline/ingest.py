@@ -167,11 +167,14 @@ def load_pipeline(xlsx_path: str, include_day2: bool = False) -> pd.DataFrame:
     if include_day2:
         logger.info("Also reading new_drop_day2 tab")
         df_day2 = pd.read_excel(xlsx_path, sheet_name="new_drop_day2")
+        df_main["source_tab"] = "pipeline"
+        df_day2["source_tab"] = "new_drop_day2"
         df = pd.concat([df_main, df_day2], ignore_index=True)
         logger.info("Combined %d main + %d day2 = %d total rows",
                     len(df_main), len(df_day2), len(df))
     else:
         df = df_main.copy()
+        df["source_tab"] = "pipeline"
         logger.info("Loaded %d rows from pipeline tab", len(df))
 
     raw_count = len(df)

@@ -2,198 +2,675 @@
 dashboard.py — Build a single-file HTML dashboard from the processed DataFrame.
 
 Called by run.py after all other modules have run. Produces a self-contained
-HTML file with no external dependencies — open it in any browser.
+HTML file with no external dependencies — open it in any browser, works on mobile.
 """
 
 import html
 import pandas as pd
+from datetime import datetime
 from pathlib import Path
 
-STAGE_COLOURS = {
-    "new":          ("#e0f0ff", "#1a6fb5"),
-    "contacted":    ("#fff3cd", "#856404"),
-    "warm":         ("#ffe0b2", "#bf5a00"),
-    "negotiating":  ("#e8d5ff", "#6a1fa3"),
-    "closed_won":   ("#d4edda", "#155724"),
-    "closed_lost":  ("#f8d7da", "#721c24"),
+# Stage display order for funnel (top = earliest in pipeline)
+STAGE_ORDER = ["new", "contacted", "warm", "negotiating", "closed_won", "closed_lost"]
+
+# Badge: (background, foreground)
+STAGE_BADGE = {
+    "new":          ("#e5e7eb", "#4b5563"),
+    "contacted":    ("#dbeafe", "#1d4ed8"),
+    "warm":         ("#fef3c7", "#b45309"),
+    "negotiating":  ("#ede9fe", "#6d28d9"),
+    "closed_won":   ("#d1fae5", "#065f46"),
+    "closed_lost":  ("#fee2e2", "#991b1b"),
 }
+
+# Funnel bar fill colours
+STAGE_BAR = {
+    "new":          "#9ca3af",
+    "contacted":    "#60a5fa",
+    "warm":         "#fbbf24",
+    "negotiating":  "#a78bfa",
+    "closed_won":   "#34d399",
+    "closed_lost":  "#f87171",
+}
+
+CHANNEL_ICON = {"dm": "💬", "email": "✉️", "call": "📞"}
+
+
+def _fmt_date(today_str: str) -> str:
+    """'2026-06-11' → 'Thursday 11 June 2026'"""
+    try:
+        return datetime.strptime(today_str, "%Y-%m-%d").strftime("%A %d %B %Y")
+    except Exception:
+        return today_str
 
 
 def _stage_badge(stage: str) -> str:
-    bg, fg = STAGE_COLOURS.get(stage, ("#eee", "#333"))
+    bg, fg = STAGE_BADGE.get(stage, ("#eee", "#333"))
     return (
-        f'<span style="background:{bg};color:{fg};padding:2px 9px;'
-        f'border-radius:12px;font-size:0.78rem;font-weight:600;'
-        f'text-transform:uppercase;letter-spacing:0.04em">'
+        f'<span class="badge" style="background:{bg};color:{fg}">'
         f'{html.escape(stage)}</span>'
     )
 
 
-def _lead_card(row: pd.Series) -> str:
-    name = html.escape(str(row.get("handle") or row.get("store_name") or row["lead_id"]))
-    stage = str(row.get("stage", ""))
-    badge = _stage_badge(stage)
-    action = html.escape(str(row.get("next_action", "")))
-    channel = html.escape(str(row.get("message_channel", "")))
-    draft = html.escape(str(row.get("message_draft", "")))
-    score = row.get("priority_score") or row.get("visit_priority")
-    score_str = f"{score:.1f}" if pd.notna(score) else "—"
-    city = html.escape(str(row.get("city_cluster") or row.get("city") or ""))
-    city_tag = f'<span style="font-size:0.8rem;color:#888">📍 {city}</span>' if city and city != "nan" else ""
+def _get_score(row: pd.Series):
+    for col in ("priority_score", "visit_priority"):
+        v = row.get(col)
+        if v is not None and not (isinstance(v, float) and (v != v)):  # not NaN
+            try:
+                f = float(v)
+                if f == f:  # still not NaN after cast
+                    return f
+            except (TypeError, ValueError):
+                pass
+    return None
 
-    already = row.get("already_handled", False)
-    handled_tag = (
-        '<span style="font-size:0.75rem;color:#aaa;margin-left:8px">(already handled)</span>'
-        if already else ""
+
+def _funnel_html(stage_counts: dict, total: int) -> str:
+    max_count = max((stage_counts.get(s, 0) for s in STAGE_ORDER), default=1) or 1
+    rows = []
+    for stage in STAGE_ORDER:
+        count = stage_counts.get(stage, 0)
+        if not count:
+            continue
+        bar_pct = int(count / max_count * 100)
+        bar_colour = STAGE_BAR.get(stage, "#ccc")
+        bg, fg = STAGE_BADGE.get(stage, ("#eee", "#333"))
+        pct_label = f"{count / total * 100:.0f}%" if total else "0%"
+        rows.append(
+            f'<div class="funnel-row">'
+            f'<span class="badge funnel-badge" style="background:{bg};color:{fg}">'
+            f'{html.escape(stage)}</span>'
+            f'<div class="funnel-track">'
+            f'<div class="funnel-fill" style="width:{bar_pct}%;background:{bar_colour}"></div>'
+            f'</div>'
+            f'<span class="funnel-count"><strong>{count}</strong>'
+            f' <span class="funnel-pct">{pct_label}</span></span>'
+            f'</div>'
+        )
+    return "\n".join(rows)
+
+
+def _lead_card(row: pd.Series) -> str:
+    handle = str(row.get("handle") or "")
+    store_name = str(row.get("store_name") or "")
+    lead_id = str(row.get("lead_id") or "")
+    name = html.escape(handle or store_name or lead_id)
+
+    stage = str(row.get("stage", ""))
+    channel = str(row.get("message_channel") or "")
+    draft = html.escape(str(row.get("message_draft") or ""))
+    action = html.escape(str(row.get("next_action") or ""))
+
+    score = _get_score(row)
+    score_str = f"{score:.1f}" if score is not None else "—"
+
+    city_raw = str(row.get("city_cluster") or row.get("city") or "")
+    city = city_raw if city_raw not in ("", "nan") else ""
+
+    is_day2 = str(row.get("source_tab", "")) == "new_drop_day2"
+    already = bool(row.get("already_handled", False))
+
+    channel_icon = CHANNEL_ICON.get(channel, "")
+
+    # Build badge row
+    new_pill = '<span class="pill-new">NEW</span>' if is_day2 else ""
+    handled_pill = '<span class="pill-handled">handled</span>' if already else ""
+    city_pill = (
+        f'<span class="pill-meta">📍 {html.escape(city.title())}</span>' if city else ""
+    )
+    channel_pill = (
+        f'<span class="pill-channel">{channel_icon} {html.escape(channel)}</span>'
+        if channel and channel != "none" else ""
     )
 
-    return f"""
-    <div class="card" data-city="{html.escape(str(row.get('city_cluster') or ''))}">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
-        <strong style="font-size:1rem">{name}</strong>{handled_tag}
-        <div>{badge} <span style="font-size:0.8rem;color:#999;margin-left:6px">Score: {score_str}</span></div>
-      </div>
-      {city_tag}
-      <div style="margin:8px 0;font-size:0.85rem;color:#555">
-        <strong>Action:</strong> {action} &nbsp;·&nbsp; <strong>Via:</strong> {channel}
-      </div>
-      <div style="background:#f7f7f9;border-radius:6px;padding:10px;font-size:0.83rem;
-                  white-space:pre-wrap;word-break:break-word;position:relative">
-        <button onclick="navigator.clipboard.writeText(this.nextSibling.textContent)"
-                style="position:absolute;top:6px;right:6px;font-size:0.72rem;
-                       background:#eee;border:none;border-radius:4px;padding:2px 7px;
-                       cursor:pointer">Copy</button>
-        <span>{draft}</span>
-      </div>
-    </div>"""
+    return (
+        f'<div class="card" data-city="{html.escape(str(row.get("city_cluster") or ""))}">\n'
+        f'  <div class="card-head">\n'
+        f'    <div class="card-name-row">\n'
+        f'      <span class="lead-name">{name}</span>\n'
+        f'      {new_pill}{handled_pill}\n'
+        f'    </div>\n'
+        f'    <div class="card-badges">\n'
+        f'      {_stage_badge(stage)}\n'
+        f'      <span class="score-label">Score: {score_str}</span>\n'
+        f'    </div>\n'
+        f'  </div>\n'
+        f'  <div class="card-pills">\n'
+        f'    {city_pill}{channel_pill}'
+        f'    <span class="pill-action">&#9889; {action}</span>\n'
+        f'  </div>\n'
+        f'  <div class="draft-box">\n'
+        f'    <button class="copy-btn" onclick="copyDraft(this)">Copy</button>\n'
+        f'    <pre class="draft-text">{draft}</pre>\n'
+        f'  </div>\n'
+        f'</div>'
+    )
 
 
 def build_dashboard(df: pd.DataFrame, out_path: Path, today_str: str) -> None:
     total = len(df)
-    resellers = (df["channel_type"] == "reseller").sum() if "channel_type" in df.columns else 0
-    stores = (df["channel_type"] == "store").sum() if "channel_type" in df.columns else 0
-    dms_today = int(df["dm_today"].sum()) if "dm_today" in df.columns else 0
-
-    stage_counts = df["stage"].value_counts().to_dict() if "stage" in df.columns else {}
-    stage_html = " &nbsp;·&nbsp; ".join(
-        f"<strong>{k}</strong>: {v}" for k, v in sorted(stage_counts.items())
+    resellers = int((df["channel_type"] == "reseller").sum()) if "channel_type" in df.columns else 0
+    stores_count = int((df["channel_type"] == "store").sum()) if "channel_type" in df.columns else 0
+    dms_today = int((df["dm_today"] == True).sum()) if "dm_today" in df.columns else 0
+    email_count = int((df["message_channel"] == "email").sum()) if "message_channel" in df.columns else 0
+    call_count = int((df["message_channel"] == "call").sum()) if "message_channel" in df.columns else 0
+    day2_count = int(
+        (df.get("source_tab", pd.Series("", index=df.index)) == "new_drop_day2").sum()
     )
 
-    # --- DMs tab ---
-    dm_df = df[df.get("dm_today", pd.Series(False, index=df.index))].copy() if "dm_today" in df.columns else pd.DataFrame()
+    stage_counts = df["stage"].value_counts().to_dict() if "stage" in df.columns else {}
+    funnel = _funnel_html(stage_counts, total)
+    pretty_date = _fmt_date(today_str)
+
+    # ── DMs tab ──────────────────────────────────────────────────────────────
+    dm_df = (
+        df[df["dm_today"] == True].copy()
+        if "dm_today" in df.columns
+        else pd.DataFrame()
+    )
     if not dm_df.empty and "priority_score" in dm_df.columns:
         dm_df = dm_df.sort_values("priority_score", ascending=False)
-    dm_cards = "\n".join(_lead_card(row) for _, row in dm_df.iterrows()) if not dm_df.empty else "<p style='color:#aaa'>No DMs queued.</p>"
+    dm_cards = (
+        "\n".join(_lead_card(r) for _, r in dm_df.iterrows())
+        if not dm_df.empty
+        else "<p class='empty'>No DMs queued today.</p>"
+    )
 
-    # --- Store outreach tab ---
-    store_df = df[
-        (df.get("channel_type", pd.Series("", index=df.index)) == "store") &
-        (~df["stage"].isin(["closed_won", "closed_lost"]))
-    ].copy() if "channel_type" in df.columns else pd.DataFrame()
-    if not store_df.empty:
-        store_df = store_df.sort_values("visit_priority", ascending=False, na_position="last")
+    # ── Store outreach tab ────────────────────────────────────────────────────
+    store_df = pd.DataFrame()
+    if "channel_type" in df.columns:
+        store_df = df[
+            (df["channel_type"] == "store") &
+            (~df["stage"].isin(["closed_won", "closed_lost"]))
+        ].copy()
+        if not store_df.empty and "visit_priority" in store_df.columns:
+            store_df = store_df.sort_values("visit_priority", ascending=False, na_position="last")
 
-    # Collect unique cities for filter
     cities = sorted(
         {str(r.get("city_cluster") or "") for _, r in store_df.iterrows()}
         - {"", "nan", "unknown"}
     )
-    city_buttons = "".join(
-        f'<button class="city-btn" onclick="filterCity(\'{html.escape(c)}\')">{html.escape(c.title())}</button>'
+    city_btns = "".join(
+        f'<button class="city-btn" onclick="filterCity(this,\'{html.escape(c)}\')">'
+        f'{html.escape(c.title())}</button>'
         for c in cities
     )
+    store_cards = (
+        "\n".join(_lead_card(r) for _, r in store_df.iterrows())
+        if not store_df.empty
+        else "<p class='empty'>No store outreach queued.</p>"
+    )
 
-    store_cards = "\n".join(_lead_card(row) for _, row in store_df.iterrows()) if not store_df.empty else "<p style='color:#aaa'>No store outreach queued.</p>"
+    day2_stat = (
+        f'<div class="stat day2-stat"><span>New today (day 2)</span>'
+        f'<strong>{day2_count}</strong></div>'
+        if day2_count > 0 else ""
+    )
 
-    html_out = f"""<!DOCTYPE html>
+    page = f"""<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Fleek Pipeline — {today_str}</title>
+<title>Fleek Pipeline &mdash; {today_str}</title>
 <style>
-  * {{ box-sizing: border-box; margin: 0; padding: 0; }}
-  body {{ font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-          background: #f0f2f5; display: flex; min-height: 100vh; }}
-  nav {{ width: 220px; background: #1a1d23; color: #ccc; padding: 24px 16px;
-         flex-shrink: 0; position: sticky; top: 0; height: 100vh; overflow-y: auto; }}
-  nav h1 {{ color: #fff; font-size: 1.1rem; margin-bottom: 4px; }}
-  nav .date {{ font-size: 0.78rem; color: #666; margin-bottom: 24px; }}
-  nav .stat {{ margin-bottom: 8px; font-size: 0.85rem; }}
-  nav .stat strong {{ color: #fff; }}
-  .tab-btn {{ display: block; width: 100%; text-align: left; background: none;
-              border: none; color: #aaa; padding: 8px 10px; border-radius: 6px;
-              cursor: pointer; font-size: 0.88rem; margin-top: 8px; }}
-  .tab-btn.active, .tab-btn:hover {{ background: #2a2e38; color: #fff; }}
-  main {{ flex: 1; padding: 28px 32px; overflow-y: auto; }}
-  .stage-bar {{ background: #fff; border-radius: 10px; padding: 12px 18px;
-                font-size: 0.82rem; color: #555; margin-bottom: 22px;
-                box-shadow: 0 1px 4px rgba(0,0,0,.07); }}
-  .tab-content {{ display: none; }}
-  .tab-content.active {{ display: block; }}
-  .cards {{ display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 16px; }}
-  .card {{ background: #fff; border-radius: 10px; padding: 16px;
-           box-shadow: 0 1px 4px rgba(0,0,0,.08); transition: box-shadow .15s; }}
-  .card:hover {{ box-shadow: 0 3px 12px rgba(0,0,0,.12); }}
-  .filter-bar {{ margin-bottom: 16px; display: flex; flex-wrap: wrap; gap: 8px; }}
-  .city-btn {{ background: #eee; border: none; border-radius: 20px; padding: 5px 14px;
-               font-size: 0.8rem; cursor: pointer; }}
-  .city-btn:hover, .city-btn.active {{ background: #1a1d23; color: #fff; }}
-  .card.hidden {{ display: none; }}
+*, *::before, *::after {{ box-sizing: border-box; margin: 0; padding: 0; }}
+
+body {{
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  background: #f0f2f5;
+  color: #1a1d23;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}}
+
+/* ── Banner ──────────────────────────────────────────────────────── */
+.banner {{
+  background: #1a1d23;
+  border-bottom: 2.5px solid #f59e0b;
+  padding: 13px 32px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-shrink: 0;
+}}
+.banner-title {{
+  font-size: 0.97rem;
+  font-weight: 700;
+  color: #fff;
+  letter-spacing: 0.02em;
+}}
+.banner-date {{
+  font-size: 0.8rem;
+  color: #6b7280;
+}}
+
+/* ── Layout ──────────────────────────────────────────────────────── */
+.layout {{
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}}
+
+/* ── Sidebar ─────────────────────────────────────────────────────── */
+nav {{
+  width: 210px;
+  flex-shrink: 0;
+  background: #1a1d23;
+  padding: 22px 14px 24px;
+  display: flex;
+  flex-direction: column;
+}}
+.nav-label {{
+  font-size: 0.66rem;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: #4b5563;
+  margin: 20px 0 8px;
+}}
+.nav-label:first-child {{ margin-top: 0; }}
+.stat {{
+  font-size: 0.83rem;
+  color: #9ca3af;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 5px;
+  padding: 0 2px;
+}}
+.stat strong {{ color: #f3f4f6; font-weight: 600; }}
+.day2-stat span {{ color: #34d399; }}
+.day2-stat strong {{ color: #34d399; }}
+.tab-btn {{
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: none;
+  border: none;
+  color: #9ca3af;
+  padding: 8px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 0.86rem;
+  transition: background 0.12s, color 0.12s;
+  margin-top: 4px;
+}}
+.tab-btn.active, .tab-btn:hover {{ background: #2a2e38; color: #fff; }}
+
+/* ── Main ────────────────────────────────────────────────────────── */
+main {{
+  flex: 1;
+  padding: 26px 30px;
+  overflow-y: auto;
+  min-width: 0;
+}}
+
+/* ── Funnel card ─────────────────────────────────────────────────── */
+.funnel-card {{
+  background: #fff;
+  border-radius: 12px;
+  padding: 20px 24px 16px;
+  margin-bottom: 24px;
+  box-shadow: 0 1px 4px rgba(0,0,0,.07);
+  border: 1px solid #f3f4f6;
+}}
+.funnel-card h3 {{
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: #9ca3af;
+  margin-bottom: 16px;
+}}
+.funnel-row {{
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 9px;
+}}
+.funnel-badge {{ min-width: 96px; text-align: center; }}
+.funnel-track {{
+  flex: 1;
+  height: 20px;
+  background: #f3f4f6;
+  border-radius: 4px;
+  overflow: hidden;
+}}
+.funnel-fill {{
+  height: 100%;
+  border-radius: 4px;
+  transition: width 0.5s ease;
+}}
+.funnel-count {{
+  font-size: 0.82rem;
+  color: #374151;
+  white-space: nowrap;
+  min-width: 64px;
+  text-align: right;
+}}
+.funnel-pct {{ color: #9ca3af; }}
+
+/* ── Tab sections ────────────────────────────────────────────────── */
+.tab-content {{ display: none; }}
+.tab-content.active {{ display: block; }}
+.tab-header {{
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 18px;
+}}
+.tab-header h2 {{ font-size: 1.05rem; font-weight: 700; }}
+.tab-sub {{ font-size: 0.82rem; color: #9ca3af; }}
+
+/* ── Card grid ───────────────────────────────────────────────────── */
+.cards {{
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+  gap: 16px;
+}}
+.card {{
+  background: #fff;
+  border-radius: 12px;
+  padding: 17px 18px;
+  box-shadow: 0 1px 4px rgba(0,0,0,.07);
+  border: 1px solid #f3f4f6;
+  transition: box-shadow 0.15s, transform 0.15s;
+}}
+.card:hover {{
+  box-shadow: 0 4px 18px rgba(0,0,0,.1);
+  transform: translateY(-1px);
+}}
+.card.hidden {{ display: none; }}
+
+.card-head {{
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 10px;
+}}
+.card-name-row {{
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  min-width: 0;
+}}
+.lead-name {{
+  font-weight: 700;
+  font-size: 0.95rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 170px;
+}}
+.card-badges {{
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}}
+
+/* ── Pills / tags ────────────────────────────────────────────────── */
+.badge {{
+  padding: 2px 9px;
+  border-radius: 12px;
+  font-size: 0.73rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+}}
+.pill-new {{
+  background: #d1fae5;
+  color: #065f46;
+  border: 1px solid #6ee7b7;
+  padding: 2px 7px;
+  border-radius: 10px;
+  font-size: 0.67rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+}}
+.pill-handled {{
+  font-size: 0.71rem;
+  color: #9ca3af;
+  font-style: italic;
+}}
+.score-label {{
+  font-size: 0.73rem;
+  color: #9ca3af;
+  white-space: nowrap;
+}}
+.card-pills {{
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-bottom: 12px;
+}}
+.pill-meta {{
+  font-size: 0.76rem;
+  background: #f3f4f6;
+  color: #6b7280;
+  padding: 2px 8px;
+  border-radius: 10px;
+}}
+.pill-channel {{
+  font-size: 0.76rem;
+  background: #eff6ff;
+  color: #1d4ed8;
+  padding: 2px 8px;
+  border-radius: 10px;
+  font-weight: 600;
+}}
+.pill-action {{
+  font-size: 0.76rem;
+  background: #fafafa;
+  color: #374151;
+  padding: 2px 8px;
+  border-radius: 10px;
+  border: 1px solid #f3f4f6;
+}}
+
+/* ── Draft box ───────────────────────────────────────────────────── */
+.draft-box {{
+  background: #f8fafc;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  padding: 11px 14px;
+  position: relative;
+}}
+.copy-btn {{
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  font-size: 0.71rem;
+  font-weight: 600;
+  background: #e5e7eb;
+  color: #374151;
+  border: none;
+  border-radius: 5px;
+  padding: 3px 9px;
+  cursor: pointer;
+  transition: background 0.18s, color 0.18s;
+  z-index: 1;
+}}
+.copy-btn:hover {{ background: #d1d5db; }}
+.copy-btn.copied {{
+  background: #d1fae5;
+  color: #065f46;
+}}
+.draft-text {{
+  font-family: inherit;
+  font-size: 0.82rem;
+  color: #374151;
+  white-space: pre-wrap;
+  word-break: break-word;
+  line-height: 1.55;
+  padding-right: 56px;
+  margin: 0;
+}}
+
+/* ── City filter ─────────────────────────────────────────────────── */
+.filter-bar {{
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-bottom: 18px;
+}}
+.city-btn {{
+  background: #f3f4f6;
+  border: 1.5px solid transparent;
+  border-radius: 20px;
+  padding: 5px 15px;
+  font-size: 0.79rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.13s;
+}}
+.city-btn:hover {{ border-color: #d1d5db; }}
+.city-btn.active {{ background: #1a1d23; color: #fff; border-color: #1a1d23; }}
+
+.empty {{
+  color: #9ca3af;
+  font-size: 0.9rem;
+  text-align: center;
+  padding: 40px 0;
+}}
+
+/* ── Mobile ──────────────────────────────────────────────────────── */
+@media (max-width: 768px) {{
+  .banner {{ padding: 11px 16px; flex-wrap: wrap; gap: 4px; }}
+  .banner-title {{ font-size: 0.85rem; }}
+  .layout {{ flex-direction: column; }}
+  nav {{
+    width: 100%;
+    flex-direction: row;
+    flex-wrap: wrap;
+    padding: 10px 14px;
+    gap: 6px;
+    align-items: center;
+    justify-content: flex-start;
+  }}
+  .nav-label {{ display: none; }}
+  .stat {{
+    background: #2a2e38;
+    border-radius: 8px;
+    padding: 4px 10px;
+    width: auto;
+    font-size: 0.76rem;
+    gap: 6px;
+  }}
+  .tab-btn {{
+    display: inline-block;
+    width: auto;
+    padding: 6px 13px;
+    font-size: 0.81rem;
+  }}
+  main {{ padding: 14px 16px; }}
+  .cards {{ grid-template-columns: 1fr; }}
+  .lead-name {{ max-width: 130px; }}
+  .funnel-badge {{ min-width: 74px; font-size: 0.68rem; }}
+}}
 </style>
 </head>
 <body>
+
+<header class="banner">
+  <span class="banner-title">Fleek Acquisition Pipeline &mdash; Daily Runsheet</span>
+  <span class="banner-date">{pretty_date}</span>
+</header>
+
+<div class="layout">
+
 <nav>
-  <h1>Fleek Pipeline</h1>
-  <div class="date">{today_str}</div>
-  <div class="stat"><strong>{total}</strong> total leads</div>
-  <div class="stat"><strong>{resellers}</strong> resellers</div>
-  <div class="stat"><strong>{stores}</strong> stores</div>
-  <div class="stat"><strong>{dms_today}</strong> DMs today</div>
-  <hr style="border-color:#2a2e38;margin:16px 0">
-  <button class="tab-btn active" onclick="showTab('dms')">DMs Today</button>
-  <button class="tab-btn" onclick="showTab('stores')">Store Outreach</button>
+  <div class="nav-label">Summary</div>
+  <div class="stat"><span>Total leads</span><strong>{total}</strong></div>
+  <div class="stat"><span>Resellers</span><strong>{resellers}</strong></div>
+  <div class="stat"><span>Stores</span><strong>{stores_count}</strong></div>
+  <div class="stat"><span>DMs today</span><strong>{dms_today}</strong></div>
+  <div class="stat"><span>Emails</span><strong>{email_count}</strong></div>
+  <div class="stat"><span>Calls</span><strong>{call_count}</strong></div>
+  {day2_stat}
+  <div class="nav-label">Views</div>
+  <button class="tab-btn active" onclick="showTab('dms',this)">&#128172; DMs Today</button>
+  <button class="tab-btn" onclick="showTab('stores',this)">&#9993;&#65039; Store Outreach</button>
 </nav>
+
 <main>
-  <div class="stage-bar">By stage: {stage_html}</div>
+
+  <div class="funnel-card">
+    <h3>Pipeline Funnel</h3>
+    {funnel}
+  </div>
 
   <div id="tab-dms" class="tab-content active">
-    <h2 style="margin-bottom:16px;font-size:1.1rem">DMs Today ({dms_today})</h2>
+    <div class="tab-header">
+      <h2>DMs Today</h2>
+      <span class="tab-sub">{dms_today} queued</span>
+    </div>
     <div class="cards">{dm_cards}</div>
   </div>
 
   <div id="tab-stores" class="tab-content">
-    <h2 style="margin-bottom:12px;font-size:1.1rem">Store Outreach ({len(store_df)})</h2>
+    <div class="tab-header">
+      <h2>Store Outreach</h2>
+      <span class="tab-sub">{len(store_df)} stores</span>
+    </div>
     <div class="filter-bar">
-      <button class="city-btn active" onclick="filterCity('')">All cities</button>
-      {city_buttons}
+      <button class="city-btn active" onclick="filterCity(this,'')">All cities</button>
+      {city_btns}
     </div>
     <div class="cards" id="store-cards">{store_cards}</div>
   </div>
+
 </main>
+</div>
 
 <script>
-function showTab(name) {{
+function showTab(name, btn) {{
   document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
   document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
   document.getElementById('tab-' + name).classList.add('active');
-  event.target.classList.add('active');
+  btn.classList.add('active');
 }}
 
-function filterCity(city) {{
+function filterCity(btn, city) {{
   document.querySelectorAll('#store-cards .card').forEach(card => {{
-    if (!city || card.dataset.city === city) {{
-      card.classList.remove('hidden');
-    }} else {{
-      card.classList.add('hidden');
-    }}
+    card.classList.toggle('hidden', !(!city || card.dataset.city === city));
   }});
-  document.querySelectorAll('.city-btn').forEach(btn => btn.classList.remove('active'));
-  event.target.classList.add('active');
+  document.querySelectorAll('.city-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+}}
+
+function copyDraft(btn) {{
+  const text = btn.nextElementSibling.textContent;
+  const done = () => {{
+    btn.textContent = 'Copied!';
+    btn.classList.add('copied');
+    setTimeout(() => {{ btn.textContent = 'Copy'; btn.classList.remove('copied'); }}, 1600);
+  }};
+  if (navigator.clipboard) {{
+    navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopy(text, done));
+  }} else {{
+    fallbackCopy(text, done);
+  }}
+}}
+
+function fallbackCopy(text, cb) {{
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.style.position = 'fixed';
+  ta.style.opacity = '0';
+  document.body.appendChild(ta);
+  ta.focus();
+  ta.select();
+  try {{ document.execCommand('copy'); cb(); }} catch(e) {{}}
+  document.body.removeChild(ta);
 }}
 </script>
 </body>
 </html>"""
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_path.write_text(html_out, encoding="utf-8")
+    out_path.write_text(page, encoding="utf-8")
