@@ -87,12 +87,24 @@ def classify_leads(df: pd.DataFrame) -> pd.DataFrame:
     df["channel_type"] = channel_types
     df["has_instagram"] = has_instagrams
 
+    # Dual-channel: reseller with both a valid handle AND a valid email.
+    # These leads can receive a DM and a separate email sequence without
+    # competing for the same 40-slot DM cap.
+    has_handle_col = df["handle"].notna() & (df["handle"].str.strip() != "")
+    has_valid_email = df.get("email_valid", pd.Series(False, index=df.index))
+    df["dual_channel"] = (
+        (df["channel_type"] == "reseller") & has_handle_col & has_valid_email
+    )
+
     reseller_count = (df["channel_type"] == "reseller").sum()
     store_count = (df["channel_type"] == "store").sum()
+    dual_count = df["dual_channel"].sum()
     logger.info(
-        "Classified %d resellers and %d stores (%d stores also have Instagram)",
+        "Classified %d resellers and %d stores (%d stores also have Instagram). "
+        "%d dual-channel resellers (handle + valid email).",
         reseller_count, store_count,
-        df[(df["channel_type"] == "store") & df["has_instagram"]].shape[0]
+        df[(df["channel_type"] == "store") & df["has_instagram"]].shape[0],
+        dual_count,
     )
 
     return df

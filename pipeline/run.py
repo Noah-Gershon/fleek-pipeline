@@ -37,7 +37,8 @@ RUNSHEET_COLS = [
     "next_action", "message_channel", "message_draft",
     "priority_score", "visit_priority", "city_cluster",
     "score_reason", "pipeline_value_gbp",
-    "dm_today", "reengage_today", "skip_today", "already_handled", "source_tab",
+    "dm_today", "reengage_today", "dual_channel",
+    "skip_today", "already_handled", "source_tab",
 ]
 
 
@@ -94,6 +95,7 @@ def main():
         (df["message_channel"] == "call") & (~df["skip_today"])
     ].shape[0]
     reengage_count = int(df["reengage_today"].sum())
+    dual_channel_count = int(df["dual_channel"].sum()) if "dual_channel" in df.columns else 0
 
     active_mask = ~df["stage"].isin(["closed_won", "closed_lost"])
     total_pipeline_value = float(df.loc[active_mask, "pipeline_value_gbp"].sum())
@@ -102,6 +104,7 @@ def main():
     print(f"✓ {store_emails} store emails queued")
     print(f"✓ {call_count} call notes generated")
     print(f"✓ {reengage_count} warm leads gone quiet — re-engage today")
+    print(f"✓ {dual_channel_count} dual-channel leads (DM + email sequence)")
     print(f"✓ £{total_pipeline_value:,.0f} in estimated annual pipeline value across active leads")
 
     # 6. Save runsheet CSV

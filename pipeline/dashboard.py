@@ -45,7 +45,9 @@ def _fmt_date(today_str: str) -> str:
 def _fmt_gbp(value: float) -> str:
     if value >= 1_000_000:
         return f"£{value / 1_000_000:.1f}M"
-    return f"£{value:,.0f}"
+    if value >= 1_000:
+        return f"£{value:,.0f}"
+    return f"£{value:.0f}"
 
 
 def _stage_badge(stage: str) -> str:
@@ -62,7 +64,7 @@ def _get_score(row: pd.Series):
         if v is not None:
             try:
                 f = float(v)
-                if f == f:  # not NaN
+                if f == f:
                     return f
             except (TypeError, ValueError):
                 pass
@@ -112,22 +114,14 @@ def _reengage_card(row: pd.Series, days: int | None) -> str:
     store_name = str(row.get("store_name") or "")
     lead_id = str(row.get("lead_id") or "")
     name = html.escape(handle or store_name or lead_id)
-
     stage = str(row.get("stage", ""))
-    badge = _stage_badge(stage)
-
     score = _get_score(row)
     score_str = f"{score:.1f}" if score is not None else "—"
-
     days_str = f"{days} days silent" if days is not None else "no contact date"
     reason = html.escape(str(row.get("score_reason") or ""))
-
     return (
         f'<div class="re-card">'
-        f'  <div class="re-card-top">'
-        f'    <span class="re-name">{name}</span>'
-        f'    {badge}'
-        f'  </div>'
+        f'  <div class="re-card-top"><span class="re-name">{name}</span>{_stage_badge(stage)}</div>'
         f'  <div class="re-days">&#x23F0; {days_str}</div>'
         f'  <div class="re-meta">Score: {score_str}</div>'
         f'  {f"<div class=re-reason>{reason}</div>" if reason else ""}'
@@ -141,17 +135,13 @@ def _reengage_section(df: pd.DataFrame, today_dt: datetime) -> str:
     re_df = df[df["reengage_today"] == True].copy()
     if re_df.empty:
         return ""
-
-    # Sort by score descending
     sort_col = "priority_score" if "priority_score" in re_df.columns else "visit_priority"
     re_df = re_df.sort_values(sort_col, ascending=False, na_position="last")
-
     count = len(re_df)
     cards = "\n".join(
         _reengage_card(row, _days_since(row.get("last_touch_date"), today_dt))
         for _, row in re_df.iterrows()
     )
-
     return f"""<div class="reengage-panel" id="reengage-panel">
   <div class="reengage-header" onclick="toggleReengage()">
     <span>&#x1F525; <strong>{count} warm lead{"s" if count != 1 else ""} gone quiet</strong> — re-engage today</span>
@@ -161,6 +151,126 @@ def _reengage_section(df: pd.DataFrame, today_dt: datetime) -> str:
     <div class="re-grid">{cards}</div>
   </div>
 </div>"""
+
+
+# ── Dual-channel panel ────────────────────────────────────────────────────────
+
+def _dual_card(row: pd.Series) -> str:
+    handle = str(row.get("handle") or "")
+    email = str(row.get("email") or "")
+    lead_id = str(row.get("lead_id") or "")
+    name = html.escape(handle or lead_id)
+    stage = str(row.get("stage", ""))
+    score = _get_score(row)
+    score_str = f"{score:.1f}" if score is not None else "—"
+    reason = html.escape(str(row.get("score_reason") or "")[:90])
+    return (
+        f'<div class="dc-card">'
+        f'  <div class="dc-card-top"><span class="dc-name">{name}</span>{_stage_badge(stage)}</div>'
+        f'  <div class="dc-email">&#9993; {html.escape(email)}</div>'
+        f'  <div class="dc-score">Score: {score_str}</div>'
+        f'  {f"<div class=dc-reason>{reason}</div>" if reason else ""}'
+        f'</div>'
+    )
+
+
+def _dual_channel_section(df: pd.DataFrame) -> str:
+    if "dual_channel" not in df.columns:
+        return ""
+    dc_df = df[df["dual_channel"] == True].copy()
+    if dc_df.empty:
+        return ""
+    if "priority_score" in dc_df.columns:
+        dc_df = dc_df.sort_values("priority_score", ascending=False, na_position="last")
+    count = len(dc_df)
+    cards = "\n".join(_dual_card(r) for _, r in dc_df.iterrows())
+    return f"""<div class="dual-panel" id="dual-panel">
+  <div class="dual-header" onclick="toggleDual()">
+    <span>&#x1F517; <strong>{count} dual-channel lead{"s" if count != 1 else ""}</strong> — DM + email sequence, no extra DM slots used</span>
+    <span class="dual-toggle" id="dual-toggle">&#9654; Show</span>
+  </div>
+  <div class="dual-body" id="dual-body" style="display:none">
+    <p class="dual-note">These resellers have both an Instagram handle and a valid email address. You can send a DM today (counts against the 40-cap as normal) and run them through a separate email sequence at no extra cost to the DM budget.</p>
+    <div class="dc-grid">{cards}</div>
+  </div>
+</div>"""
+
+
+# ── Visit planner ─────────────────────────────────────────────────────────────
+
+def _visit_planner_html(store_df: pd.DataFrame) -> str:
+    if store_df.empty:
+        return "<p class='empty'>No active store leads to plan visits for.</p>"
+
+    # Only plan visits for stores with a known city
+    plannable = store_df[
+        store_df["city_cluster"].notna() &
+        (~store_df["city_cluster"].isin(["unknown", "", "nan"]))
+    ].copy()
+
+    if plannable.empty:
+        return "<p class='empty'>No store leads with known cities.</p>"
+
+    val_col = "pipeline_value_gbp" if "pipeline_value_gbp" in plannable.columns else None
+    if val_col is None:
+        plannable["_val"] = plannable["est_monthly_spend_gbp"] * 12
+        val_col = "_val"
+
+    # Sort cities by total annual value descending — highest-value days first
+    city_totals = (
+        plannable.groupby("city_cluster")[val_col]
+        .sum()
+        .sort_values(ascending=False)
+    )
+
+    groups = []
+    for city_key, total_val in city_totals.items():
+        city_stores = plannable[plannable["city_cluster"] == city_key].copy()
+        if "visit_priority" in city_stores.columns:
+            city_stores = city_stores.sort_values(
+                "visit_priority", ascending=False, na_position="last"
+            )
+
+        city_name = city_key.title()
+        n = len(city_stores)
+        val_str = _fmt_gbp(total_val)
+        safe_id = html.escape(city_key.replace(" ", "-"))
+
+        cards = "\n".join(_lead_card(r) for _, r in city_stores.iterrows())
+
+        groups.append(
+            f'<div class="city-group">'
+            f'<div class="city-header" onclick="toggleCity(\'{safe_id}\')">'
+            f'  <div class="city-info">'
+            f'    <span class="city-pin">&#x1F4CD;</span>'
+            f'    <span class="city-name">{html.escape(city_name)}</span>'
+            f'    <span class="city-sep">&mdash;</span>'
+            f'    <span class="city-meta">'
+            f'      {n} store{"s" if n != 1 else ""}'
+            f'      &mdash; {val_str} est. annual value'
+            f'    </span>'
+            f'  </div>'
+            f'  <span class="city-chevron" id="chev-{safe_id}">&#9660; Hide</span>'
+            f'</div>'
+            f'<div class="city-body" id="city-{safe_id}">'
+            f'  <div class="cards">{cards}</div>'
+            f'</div>'
+            f'</div>'
+        )
+
+    total_cities = len(city_totals)
+    total_stores = len(plannable)
+    grand_total = _fmt_gbp(float(city_totals.sum()))
+
+    summary = (
+        f'<div class="visit-summary">'
+        f'&#x1F4CB; {total_cities} cit{"ies" if total_cities != 1 else "y"}'
+        f' &middot; {total_stores} store{"s" if total_stores != 1 else ""}'
+        f' &middot; {grand_total} total annual value'
+        f'</div>'
+    )
+
+    return summary + "\n".join(groups)
 
 
 # ── Lead cards ────────────────────────────────────────────────────────────────
@@ -183,28 +293,27 @@ def _lead_card(row: pd.Series) -> str:
     city_raw = str(row.get("city_cluster") or row.get("city") or "")
     city = city_raw if city_raw not in ("", "nan") else ""
 
-    is_day2 = str(row.get("source_tab", "")) == "new_drop_day2"
-    already = bool(row.get("already_handled", False))
+    is_day2   = str(row.get("source_tab", "")) == "new_drop_day2"
+    already   = bool(row.get("already_handled", False))
+    is_dual   = bool(row.get("dual_channel", False))
     channel_icon = CHANNEL_ICON.get(channel, "")
 
     new_pill     = '<span class="pill-new">NEW</span>' if is_day2 else ""
     handled_pill = '<span class="pill-handled">handled</span>' if already else ""
+    dual_pill    = '<span class="pill-dual">&#x1F517; DM+email</span>' if is_dual else ""
     city_pill    = f'<span class="pill-meta">&#x1F4CD; {html.escape(city.title())}</span>' if city else ""
     channel_pill = (
         f'<span class="pill-channel">{channel_icon} {html.escape(channel)}</span>'
         if channel and channel != "none" else ""
     )
-
-    score_reason_html = (
-        f'<div class="score-reason">{reason}</div>' if reason else ""
-    )
+    score_reason_html = f'<div class="score-reason">{reason}</div>' if reason else ""
 
     return (
         f'<div class="card" data-city="{html.escape(str(row.get("city_cluster") or ""))}">\n'
         f'  <div class="card-head">\n'
         f'    <div class="card-name-row">\n'
         f'      <span class="lead-name">{name}</span>\n'
-        f'      {new_pill}{handled_pill}\n'
+        f'      {new_pill}{handled_pill}{dual_pill}\n'
         f'    </div>\n'
         f'    <div class="card-badges">\n'
         f'      {_stage_badge(stage)}\n'
@@ -236,20 +345,22 @@ def build_dashboard(
     pretty_date = _fmt_date(today_str)
     pipeline_value_str = _fmt_gbp(pipeline_value_total)
 
-    total      = len(df)
-    resellers  = int((df["channel_type"] == "reseller").sum()) if "channel_type" in df.columns else 0
-    stores_n   = int((df["channel_type"] == "store").sum()) if "channel_type" in df.columns else 0
-    dms_today  = int((df["dm_today"] == True).sum()) if "dm_today" in df.columns else 0
+    total       = len(df)
+    resellers   = int((df["channel_type"] == "reseller").sum()) if "channel_type" in df.columns else 0
+    stores_n    = int((df["channel_type"] == "store").sum()) if "channel_type" in df.columns else 0
+    dms_today   = int((df["dm_today"] == True).sum()) if "dm_today" in df.columns else 0
     email_count = int((df["message_channel"] == "email").sum()) if "message_channel" in df.columns else 0
     call_count  = int((df["message_channel"] == "call").sum()) if "message_channel" in df.columns else 0
     day2_count  = int(
         (df.get("source_tab", pd.Series("", index=df.index)) == "new_drop_day2").sum()
     )
     reengage_count = int(df["reengage_today"].sum()) if "reengage_today" in df.columns else 0
+    dual_count     = int(df["dual_channel"].sum()) if "dual_channel" in df.columns else 0
 
-    stage_counts = df["stage"].value_counts().to_dict() if "stage" in df.columns else {}
-    funnel = _funnel_html(stage_counts, total)
-    reengage_html = _reengage_section(df, today_dt)
+    stage_counts   = df["stage"].value_counts().to_dict() if "stage" in df.columns else {}
+    funnel         = _funnel_html(stage_counts, total)
+    reengage_html  = _reengage_section(df, today_dt)
+    dual_html      = _dual_channel_section(df)
 
     # ── DMs tab ───────────────────────────────────────────────────────────────
     dm_df = (
@@ -287,6 +398,10 @@ def build_dashboard(
         if not store_df.empty else "<p class='empty'>No store outreach queued.</p>"
     )
 
+    # ── Visit Planner tab ────────────────────────────────────────────────────
+    visit_html = _visit_planner_html(store_df)
+
+    # Sidebar optional stats
     day2_stat = (
         f'<div class="stat day2-stat"><span>New today (day 2)</span>'
         f'<strong>{day2_count}</strong></div>'
@@ -297,6 +412,21 @@ def build_dashboard(
         f'<strong>{reengage_count}</strong></div>'
         if reengage_count > 0 else ""
     )
+    dual_stat = (
+        f'<div class="stat dc-stat"><span>Dual-channel</span>'
+        f'<strong>{dual_count}</strong></div>'
+        if dual_count > 0 else ""
+    )
+
+    # Visit planner city/store totals for tab label
+    plannable_stores = (
+        store_df[
+            store_df["city_cluster"].notna() &
+            (~store_df["city_cluster"].isin(["unknown", "", "nan"]))
+        ] if not store_df.empty else pd.DataFrame()
+    )
+    visit_city_count = plannable_stores["city_cluster"].nunique() if not plannable_stores.empty else 0
+    visit_store_count = len(plannable_stores)
 
     page = f"""<!DOCTYPE html>
 <html lang="en">
@@ -309,107 +439,60 @@ def build_dashboard(
 
 body {{
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  background: #f0f2f5;
-  color: #1a1d23;
-  min-height: 100vh;
-  display: flex;
-  flex-direction: column;
+  background: #f0f2f5; color: #1a1d23;
+  min-height: 100vh; display: flex; flex-direction: column;
 }}
 
 /* ── Banner ──────────────────────────────────────────────────────── */
 .banner {{
-  background: #1a1d23;
-  border-bottom: 2.5px solid #f59e0b;
-  padding: 11px 32px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  flex-shrink: 0;
-  gap: 12px;
+  background: #1a1d23; border-bottom: 2.5px solid #f59e0b;
+  padding: 11px 32px; display: flex; justify-content: space-between;
+  align-items: center; flex-shrink: 0; gap: 12px;
 }}
 .banner-title {{
-  font-size: 0.97rem;
-  font-weight: 700;
-  color: #fff;
-  letter-spacing: 0.02em;
-  white-space: nowrap;
+  font-size: 0.97rem; font-weight: 700; color: #fff;
+  letter-spacing: 0.02em; white-space: nowrap;
 }}
-.banner-right {{
-  display: flex;
-  align-items: center;
-  gap: 20px;
-  flex-shrink: 0;
-}}
-.banner-value {{
-  font-size: 0.83rem;
-  color: #34d399;
-  font-weight: 600;
-  white-space: nowrap;
-}}
-.banner-value-label {{
-  font-size: 0.72rem;
-  color: #6b7280;
-  font-weight: 400;
-  margin-left: 3px;
-}}
-.banner-date {{
-  font-size: 0.8rem;
-  color: #6b7280;
-  white-space: nowrap;
-}}
+.banner-right {{ display: flex; align-items: center; gap: 20px; flex-shrink: 0; }}
+.banner-value {{ font-size: 0.83rem; color: #34d399; font-weight: 600; white-space: nowrap; }}
+.banner-value-label {{ font-size: 0.72rem; color: #6b7280; font-weight: 400; margin-left: 3px; }}
+.banner-date {{ font-size: 0.8rem; color: #6b7280; white-space: nowrap; }}
 
 /* ── Layout ──────────────────────────────────────────────────────── */
 .layout {{ display: flex; flex: 1; min-height: 0; }}
 
 nav {{
-  width: 210px;
-  flex-shrink: 0;
-  background: #1a1d23;
-  padding: 22px 14px 24px;
-  display: flex;
-  flex-direction: column;
+  width: 210px; flex-shrink: 0; background: #1a1d23;
+  padding: 22px 14px 24px; display: flex; flex-direction: column;
 }}
 .nav-label {{
-  font-size: 0.66rem;
-  text-transform: uppercase;
-  letter-spacing: 0.12em;
-  color: #4b5563;
-  margin: 20px 0 8px;
+  font-size: 0.66rem; text-transform: uppercase;
+  letter-spacing: 0.12em; color: #4b5563; margin: 20px 0 8px;
 }}
 .nav-label:first-child {{ margin-top: 0; }}
 .stat {{
-  font-size: 0.83rem;
-  color: #9ca3af;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 5px;
-  padding: 0 2px;
+  font-size: 0.83rem; color: #9ca3af;
+  display: flex; justify-content: space-between; align-items: center;
+  margin-bottom: 5px; padding: 0 2px;
 }}
 .stat strong {{ color: #f3f4f6; font-weight: 600; }}
 .day2-stat span, .day2-stat strong {{ color: #34d399; }}
-.re-stat span {{ color: #fb923c; }}
-.re-stat strong {{ color: #fb923c; }}
+.re-stat span, .re-stat strong {{ color: #fb923c; }}
+.dc-stat span, .dc-stat strong {{ color: #2dd4bf; }}
 .tab-btn {{
-  display: block; width: 100%; text-align: left;
-  background: none; border: none; color: #9ca3af;
-  padding: 8px 10px; border-radius: 6px;
+  display: block; width: 100%; text-align: left; background: none;
+  border: none; color: #9ca3af; padding: 8px 10px; border-radius: 6px;
   cursor: pointer; font-size: 0.86rem;
-  transition: background 0.12s, color 0.12s;
-  margin-top: 4px;
+  transition: background 0.12s, color 0.12s; margin-top: 4px;
 }}
 .tab-btn.active, .tab-btn:hover {{ background: #2a2e38; color: #fff; }}
 
-main {{
-  flex: 1; padding: 26px 30px;
-  overflow-y: auto; min-width: 0;
-}}
+main {{ flex: 1; padding: 26px 30px; overflow-y: auto; min-width: 0; }}
 
 /* ── Funnel ──────────────────────────────────────────────────────── */
 .funnel-card {{
-  background: #fff; border-radius: 12px;
-  padding: 20px 24px 16px; margin-bottom: 20px;
-  box-shadow: 0 1px 4px rgba(0,0,0,.07);
+  background: #fff; border-radius: 12px; padding: 20px 24px 16px;
+  margin-bottom: 20px; box-shadow: 0 1px 4px rgba(0,0,0,.07);
   border: 1px solid #f3f4f6;
 }}
 .funnel-card h3 {{
@@ -418,69 +501,77 @@ main {{
 }}
 .funnel-row {{ display: flex; align-items: center; gap: 12px; margin-bottom: 9px; }}
 .funnel-badge {{ min-width: 96px; text-align: center; }}
-.funnel-track {{
-  flex: 1; height: 20px; background: #f3f4f6;
-  border-radius: 4px; overflow: hidden;
-}}
+.funnel-track {{ flex: 1; height: 20px; background: #f3f4f6; border-radius: 4px; overflow: hidden; }}
 .funnel-fill {{ height: 100%; border-radius: 4px; transition: width 0.5s ease; }}
-.funnel-count {{
-  font-size: 0.82rem; color: #374151;
-  white-space: nowrap; min-width: 64px; text-align: right;
-}}
+.funnel-count {{ font-size: 0.82rem; color: #374151; white-space: nowrap; min-width: 64px; text-align: right; }}
 .funnel-pct {{ color: #9ca3af; }}
 
 /* ── Re-engage panel ─────────────────────────────────────────────── */
 .reengage-panel {{
-  background: #fffbeb;
-  border: 1.5px solid #fcd34d;
-  border-radius: 12px;
-  margin-bottom: 20px;
-  overflow: hidden;
+  background: #fffbeb; border: 1.5px solid #fcd34d;
+  border-radius: 12px; margin-bottom: 20px; overflow: hidden;
 }}
 .reengage-header {{
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 13px 20px;
-  cursor: pointer;
-  user-select: none;
-  font-size: 0.9rem;
-  color: #92400e;
-  background: #fef3c7;
-  border-bottom: 1px solid #fde68a;
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 13px 20px; cursor: pointer; user-select: none;
+  font-size: 0.9rem; color: #92400e;
+  background: #fef3c7; border-bottom: 1px solid #fde68a;
 }}
 .reengage-header:hover {{ background: #fde68a; }}
-.reengage-toggle {{
-  font-size: 0.78rem;
-  color: #b45309;
-  font-weight: 600;
-}}
+.reengage-toggle {{ font-size: 0.78rem; color: #b45309; font-weight: 600; }}
 .reengage-body {{ padding: 16px 18px; }}
-.re-grid {{
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-  gap: 10px;
-}}
-.re-card {{
-  background: #fff;
-  border: 1px solid #fde68a;
-  border-radius: 8px;
-  padding: 12px 14px;
-}}
-.re-card-top {{
-  display: flex; align-items: center; gap: 7px;
-  margin-bottom: 6px; flex-wrap: wrap;
-}}
+.re-grid {{ display: grid; grid-template-columns: repeat(auto-fill, minmax(240px,1fr)); gap: 10px; }}
+.re-card {{ background: #fff; border: 1px solid #fde68a; border-radius: 8px; padding: 12px 14px; }}
+.re-card-top {{ display: flex; align-items: center; gap: 7px; margin-bottom: 6px; flex-wrap: wrap; }}
 .re-name {{ font-weight: 700; font-size: 0.88rem; }}
-.re-days {{
-  font-size: 0.8rem; font-weight: 600;
-  color: #b45309; margin-bottom: 3px;
-}}
+.re-days {{ font-size: 0.8rem; font-weight: 600; color: #b45309; margin-bottom: 3px; }}
 .re-meta {{ font-size: 0.76rem; color: #9ca3af; margin-bottom: 3px; }}
-.re-reason {{
-  font-size: 0.75rem; color: #6b7280;
-  line-height: 1.4; margin-top: 4px;
+.re-reason {{ font-size: 0.75rem; color: #6b7280; line-height: 1.4; margin-top: 4px; }}
+
+/* ── Dual-channel panel ──────────────────────────────────────────── */
+.dual-panel {{
+  background: #f0fdfa; border: 1.5px solid #5eead4;
+  border-radius: 12px; margin-bottom: 20px; overflow: hidden;
 }}
+.dual-header {{
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 13px 20px; cursor: pointer; user-select: none;
+  font-size: 0.9rem; color: #0d9488;
+  background: #ccfbf1; border-bottom: 1px solid #99f6e4;
+}}
+.dual-header:hover {{ background: #99f6e4; }}
+.dual-toggle {{ font-size: 0.78rem; color: #0d9488; font-weight: 600; }}
+.dual-body {{ padding: 16px 18px; }}
+.dual-note {{ font-size: 0.82rem; color: #6b7280; margin-bottom: 14px; line-height: 1.5; }}
+.dc-grid {{ display: grid; grid-template-columns: repeat(auto-fill, minmax(240px,1fr)); gap: 10px; }}
+.dc-card {{ background: #fff; border: 1px solid #99f6e4; border-radius: 8px; padding: 12px 14px; }}
+.dc-card-top {{ display: flex; align-items: center; gap: 7px; margin-bottom: 6px; flex-wrap: wrap; }}
+.dc-name {{ font-weight: 700; font-size: 0.88rem; }}
+.dc-email {{ font-size: 0.78rem; color: #0d9488; margin-bottom: 3px; }}
+.dc-score {{ font-size: 0.76rem; color: #9ca3af; margin-bottom: 3px; }}
+.dc-reason {{ font-size: 0.75rem; color: #6b7280; line-height: 1.4; margin-top: 4px; }}
+
+/* ── Visit Planner ───────────────────────────────────────────────── */
+.visit-summary {{
+  background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px;
+  padding: 10px 16px; font-size: 0.83rem; color: #1d4ed8; margin-bottom: 22px;
+}}
+.city-group {{ margin-bottom: 28px; }}
+.city-header {{
+  display: flex; justify-content: space-between; align-items: center;
+  background: #fff; border: 1px solid #e5e7eb;
+  border-left: 4px solid #3b82f6; border-radius: 10px;
+  padding: 14px 18px; cursor: pointer; user-select: none;
+  margin-bottom: 14px; transition: background 0.12s;
+}}
+.city-header:hover {{ background: #f8fafc; }}
+.city-info {{ display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }}
+.city-pin {{ font-size: 1rem; }}
+.city-name {{ font-weight: 700; font-size: 1.05rem; color: #1a1d23; }}
+.city-sep {{ color: #9ca3af; }}
+.city-meta {{ font-size: 0.83rem; color: #6b7280; }}
+.city-chevron {{ font-size: 0.78rem; color: #3b82f6; font-weight: 600; flex-shrink: 0; }}
+.city-body {{ margin-bottom: 8px; }}
 
 /* ── Tabs ────────────────────────────────────────────────────────── */
 .tab-content {{ display: none; }}
@@ -491,101 +582,65 @@ main {{
 
 /* ── Cards ───────────────────────────────────────────────────────── */
 .cards {{
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
-  gap: 16px;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(360px,1fr)); gap: 16px;
 }}
 .card {{
   background: #fff; border-radius: 12px; padding: 17px 18px;
-  box-shadow: 0 1px 4px rgba(0,0,0,.07);
-  border: 1px solid #f3f4f6;
+  box-shadow: 0 1px 4px rgba(0,0,0,.07); border: 1px solid #f3f4f6;
   transition: box-shadow 0.15s, transform 0.15s;
 }}
 .card:hover {{ box-shadow: 0 4px 18px rgba(0,0,0,.1); transform: translateY(-1px); }}
 .card.hidden {{ display: none; }}
-
-.card-head {{
-  display: flex; justify-content: space-between;
-  align-items: flex-start; gap: 8px; margin-bottom: 6px;
-}}
-.card-name-row {{
-  display: flex; align-items: center; gap: 6px;
-  flex-wrap: wrap; min-width: 0;
-}}
-.lead-name {{
-  font-weight: 700; font-size: 0.95rem;
-  white-space: nowrap; overflow: hidden;
-  text-overflow: ellipsis; max-width: 170px;
-}}
+.card-head {{ display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 6px; }}
+.card-name-row {{ display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; }}
+.lead-name {{ font-weight: 700; font-size: 0.95rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 160px; }}
 .card-badges {{ display: flex; align-items: center; gap: 6px; flex-shrink: 0; }}
-
 .score-reason {{
-  font-size: 0.77rem; color: #6b7280;
-  margin-bottom: 9px; line-height: 1.4;
-  padding: 5px 8px; background: #fafafa;
-  border-radius: 5px; border-left: 2px solid #e5e7eb;
+  font-size: 0.77rem; color: #6b7280; margin-bottom: 9px; line-height: 1.4;
+  padding: 5px 8px; background: #fafafa; border-radius: 5px; border-left: 2px solid #e5e7eb;
 }}
 
 /* ── Pills ───────────────────────────────────────────────────────── */
 .badge {{
-  padding: 2px 9px; border-radius: 12px;
-  font-size: 0.73rem; font-weight: 700;
-  text-transform: uppercase; letter-spacing: 0.05em;
-  white-space: nowrap;
+  padding: 2px 9px; border-radius: 12px; font-size: 0.73rem;
+  font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; white-space: nowrap;
 }}
 .pill-new {{
-  background: #d1fae5; color: #065f46;
-  border: 1px solid #6ee7b7;
-  padding: 2px 7px; border-radius: 10px;
-  font-size: 0.67rem; font-weight: 800;
-  text-transform: uppercase; letter-spacing: 0.07em;
+  background: #d1fae5; color: #065f46; border: 1px solid #6ee7b7;
+  padding: 2px 7px; border-radius: 10px; font-size: 0.67rem;
+  font-weight: 800; text-transform: uppercase; letter-spacing: 0.07em;
 }}
 .pill-handled {{ font-size: 0.71rem; color: #9ca3af; font-style: italic; }}
+.pill-dual {{
+  background: #ede9fe; color: #6d28d9; padding: 2px 8px;
+  border-radius: 10px; font-size: 0.71rem; font-weight: 700;
+}}
 .score-label {{ font-size: 0.73rem; color: #9ca3af; white-space: nowrap; }}
 .card-pills {{ display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 12px; }}
-.pill-meta {{
-  font-size: 0.76rem; background: #f3f4f6;
-  color: #6b7280; padding: 2px 8px; border-radius: 10px;
-}}
-.pill-channel {{
-  font-size: 0.76rem; background: #eff6ff;
-  color: #1d4ed8; padding: 2px 8px; border-radius: 10px; font-weight: 600;
-}}
-.pill-action {{
-  font-size: 0.76rem; background: #fafafa;
-  color: #374151; padding: 2px 8px; border-radius: 10px;
-  border: 1px solid #f3f4f6;
-}}
+.pill-meta {{ font-size: 0.76rem; background: #f3f4f6; color: #6b7280; padding: 2px 8px; border-radius: 10px; }}
+.pill-channel {{ font-size: 0.76rem; background: #eff6ff; color: #1d4ed8; padding: 2px 8px; border-radius: 10px; font-weight: 600; }}
+.pill-action {{ font-size: 0.76rem; background: #fafafa; color: #374151; padding: 2px 8px; border-radius: 10px; border: 1px solid #f3f4f6; }}
 
 /* ── Draft box ───────────────────────────────────────────────────── */
-.draft-box {{
-  background: #f8fafc; border: 1px solid #e5e7eb;
-  border-radius: 8px; padding: 11px 14px; position: relative;
-}}
+.draft-box {{ background: #f8fafc; border: 1px solid #e5e7eb; border-radius: 8px; padding: 11px 14px; position: relative; }}
 .copy-btn {{
-  position: absolute; top: 8px; right: 8px;
-  font-size: 0.71rem; font-weight: 600;
-  background: #e5e7eb; color: #374151;
-  border: none; border-radius: 5px;
-  padding: 3px 9px; cursor: pointer;
-  transition: background 0.18s, color 0.18s; z-index: 1;
+  position: absolute; top: 8px; right: 8px; font-size: 0.71rem; font-weight: 600;
+  background: #e5e7eb; color: #374151; border: none; border-radius: 5px;
+  padding: 3px 9px; cursor: pointer; transition: background 0.18s, color 0.18s; z-index: 1;
 }}
 .copy-btn:hover {{ background: #d1d5db; }}
 .copy-btn.copied {{ background: #d1fae5; color: #065f46; }}
 .draft-text {{
-  font-family: inherit; font-size: 0.82rem;
-  color: #374151; white-space: pre-wrap;
-  word-break: break-word; line-height: 1.55;
-  padding-right: 56px; margin: 0;
+  font-family: inherit; font-size: 0.82rem; color: #374151;
+  white-space: pre-wrap; word-break: break-word; line-height: 1.55; padding-right: 56px; margin: 0;
 }}
 
-/* ── City filter ─────────────────────────────────────────────────── */
+/* ── City filter (Store Outreach tab) ────────────────────────────── */
 .filter-bar {{ display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 18px; }}
 .city-btn {{
   background: #f3f4f6; border: 1.5px solid transparent;
-  border-radius: 20px; padding: 5px 15px;
-  font-size: 0.79rem; font-weight: 500; cursor: pointer;
-  transition: all 0.13s;
+  border-radius: 20px; padding: 5px 15px; font-size: 0.79rem;
+  font-weight: 500; cursor: pointer; transition: all 0.13s;
 }}
 .city-btn:hover {{ border-color: #d1d5db; }}
 .city-btn.active {{ background: #1a1d23; color: #fff; border-color: #1a1d23; }}
@@ -600,20 +655,17 @@ main {{
   .layout {{ flex-direction: column; }}
   nav {{
     width: 100%; flex-direction: row; flex-wrap: wrap;
-    padding: 10px 14px; gap: 6px;
-    align-items: center; justify-content: flex-start;
+    padding: 10px 14px; gap: 6px; align-items: center;
   }}
   .nav-label {{ display: none; }}
-  .stat {{
-    background: #2a2e38; border-radius: 8px;
-    padding: 4px 10px; width: auto; font-size: 0.76rem; gap: 6px;
-  }}
+  .stat {{ background: #2a2e38; border-radius: 8px; padding: 4px 10px; width: auto; font-size: 0.76rem; gap: 6px; }}
   .tab-btn {{ display: inline-block; width: auto; padding: 6px 13px; font-size: 0.81rem; }}
   main {{ padding: 14px 16px; }}
   .cards {{ grid-template-columns: 1fr; }}
-  .re-grid {{ grid-template-columns: 1fr; }}
-  .lead-name {{ max-width: 130px; }}
+  .re-grid, .dc-grid {{ grid-template-columns: 1fr; }}
+  .lead-name {{ max-width: 120px; }}
   .funnel-badge {{ min-width: 74px; font-size: 0.68rem; }}
+  .city-name {{ font-size: 0.95rem; }}
 }}
 </style>
 </head>
@@ -630,7 +682,6 @@ main {{
 </header>
 
 <div class="layout">
-
 <nav>
   <div class="nav-label">Summary</div>
   <div class="stat"><span>Total leads</span><strong>{total}</strong></div>
@@ -640,10 +691,12 @@ main {{
   <div class="stat"><span>Emails</span><strong>{email_count}</strong></div>
   <div class="stat"><span>Calls</span><strong>{call_count}</strong></div>
   {reengage_stat}
+  {dual_stat}
   {day2_stat}
   <div class="nav-label">Views</div>
   <button class="tab-btn active" onclick="showTab('dms',this)">&#128172; DMs Today</button>
   <button class="tab-btn" onclick="showTab('stores',this)">&#9993;&#65039; Store Outreach</button>
+  <button class="tab-btn" onclick="showTab('visit',this)">&#x1F4CD; Visit Planner</button>
 </nav>
 
 <main>
@@ -654,6 +707,8 @@ main {{
     <h3>Pipeline Funnel</h3>
     {funnel}
   </div>
+
+  {dual_html}
 
   <div id="tab-dms" class="tab-content active">
     <div class="tab-header">
@@ -673,6 +728,14 @@ main {{
       {city_btns}
     </div>
     <div class="cards" id="store-cards">{store_cards}</div>
+  </div>
+
+  <div id="tab-visit" class="tab-content">
+    <div class="tab-header">
+      <h2>Visit Planner</h2>
+      <span class="tab-sub">{visit_city_count} cit{"ies" if visit_city_count != 1 else "y"} &middot; {visit_store_count} stores</span>
+    </div>
+    {visit_html}
   </div>
 
 </main>
@@ -700,6 +763,22 @@ function toggleReengage() {{
   const hidden = body.style.display === 'none';
   body.style.display = hidden ? '' : 'none';
   toggle.innerHTML = hidden ? '&#9660; Hide' : '&#9654; Show';
+}}
+
+function toggleDual() {{
+  const body = document.getElementById('dual-body');
+  const toggle = document.getElementById('dual-toggle');
+  const hidden = body.style.display === 'none';
+  body.style.display = hidden ? '' : 'none';
+  toggle.innerHTML = hidden ? '&#9660; Hide' : '&#9654; Show';
+}}
+
+function toggleCity(id) {{
+  const body = document.getElementById('city-' + id);
+  const chev = document.getElementById('chev-' + id);
+  const hidden = body.style.display === 'none';
+  body.style.display = hidden ? '' : 'none';
+  chev.innerHTML = hidden ? '&#9660; Hide' : '&#9654; Show';
 }}
 
 function copyDraft(btn) {{
