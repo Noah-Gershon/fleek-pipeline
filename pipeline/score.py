@@ -20,6 +20,50 @@ logger = logging.getLogger(__name__)
 
 DM_SLOTS = 40  # Instagram DM budget per day
 
+# ── Scoring weights ───────────────────────────────────────────────────────────
+# These weights are our starting hypothesis — recalibrate after 30 days based
+# on which scored leads actually converted.
+SCORING_WEIGHTS = {
+    # Resellers — scores sum to a max of 100 pts; top DM_SLOTS get dm_today=True
+
+    # Revenue upside: normalised across all leads so the highest spender gets
+    # the full 30 pts and everyone else scales proportionally.
+    "reseller_spend_max":     30,   # est_monthly_spend_gbp
+
+    # Sales velocity: how fast they already move product — a proxy for intent.
+    "reseller_velocity_max":  30,   # sales_velocity_30d
+
+    # Stage premium: rewards leads where a relationship already exists.
+    "reseller_stage": {
+        "warm":        20,  # conversation has shown genuine interest
+        "contacted":   15,  # we've reached out, no reply or early stage
+        "negotiating": 10,  # deep in it but stalled — nudge, don't burn
+        "new":          5,  # cold, no prior contact
+    },
+
+    # Staleness bonus: a warm or contacted lead that has gone quiet for
+    # staleness_days is almost always higher ROI to re-engage than a cold new
+    # lead — trust is already established.
+    "reseller_staleness_bonus": 20,  # pts added when silence threshold is met
+    "reseller_staleness_days":  14,  # days of silence that triggers the bonus
+
+    # Stores — scores sum to a max of 80 pts; ranked for city-batched visits
+
+    # Spend potential is weighted much higher for stores than velocity because
+    # visit ROI is dominated by deal size, not throughput.
+    "store_spend_max":  50,  # est_monthly_spend_gbp
+
+    # Stage premium: mirrors reseller logic but at higher absolute values to
+    # reflect the longer sales cycle and higher ticket size of store deals.
+    "store_stage": {
+        "warm":        30,
+        "contacted":   20,
+        "negotiating": 15,
+        "new":         10,
+    },
+}
+# ─────────────────────────────────────────────────────────────────────────────
+
 _STAGE_LABELS = {
     "warm": "warm stage",
     "contacted": "contacted",
@@ -53,26 +97,28 @@ def _safe_float(val) -> float:
 
 
 def _stage_score_reseller(stage: str) -> float:
-    return {"warm": 20.0, "contacted": 15.0, "negotiating": 10.0, "new": 5.0}.get(stage, 5.0)
+    return float(SCORING_WEIGHTS["reseller_stage"].get(stage, 5))
 
 
 def _stage_score_store(stage: str) -> float:
-    return {"warm": 30.0, "contacted": 20.0, "negotiating": 15.0, "new": 10.0}.get(stage, 10.0)
+    return float(SCORING_WEIGHTS["store_stage"].get(stage, 10))
 
 
 def _staleness_bonus(row, today: datetime) -> float:
     """
-    20 pts if the lead has gone quiet for 14+ days AND is warm/contacted.
+    Bonus pts if the lead has gone quiet for staleness_days AND is warm/contacted.
     These are the high-value fizzled conversations — re-engaging them is the
     highest-ROI action a BDR can take.
     """
     if row["stage"] not in ("warm", "contacted"):
         return 0.0
+    bonus = float(SCORING_WEIGHTS["reseller_staleness_bonus"])
+    threshold = SCORING_WEIGHTS["reseller_staleness_days"]
     ltd = row["last_touch_date"]
     if ltd is None or (isinstance(ltd, float) and pd.isna(ltd)):
-        return 20.0
+        return bonus
     try:
-        return 20.0 if (today - pd.Timestamp(ltd)).days >= 14 else 0.0
+        return bonus if (today - pd.Timestamp(ltd)).days >= threshold else 0.0
     except Exception:
         return 0.0
 
@@ -160,8 +206,8 @@ def score_resellers(df: pd.DataFrame, today: datetime = None) -> pd.DataFrame:
         logger.warning("No scoreable reseller leads found")
         return df
 
-    resellers["_vel_pts"]   = _normalise_col(resellers["sales_velocity_30d"], 30)
-    resellers["_spend_pts"] = _normalise_col(resellers["est_monthly_spend_gbp"], 30)
+    resellers["_vel_pts"]   = _normalise_col(resellers["sales_velocity_30d"],    SCORING_WEIGHTS["reseller_velocity_max"])
+    resellers["_spend_pts"] = _normalise_col(resellers["est_monthly_spend_gbp"], SCORING_WEIGHTS["reseller_spend_max"])
     resellers["_stage_pts"] = resellers["stage"].apply(_stage_score_reseller)
     resellers["_stale_pts"] = resellers.apply(lambda r: _staleness_bonus(r, today), axis=1)
 
@@ -224,7 +270,7 @@ def score_stores(df: pd.DataFrame) -> pd.DataFrame:
     if stores.empty:
         return df
 
-    stores["_spend_pts"] = _normalise_col(stores["est_monthly_spend_gbp"], 50)
+    stores["_spend_pts"] = _normalise_col(stores["est_monthly_spend_gbp"], SCORING_WEIGHTS["store_spend_max"])
     stores["_stage_pts"] = stores["stage"].apply(_stage_score_store)
     stores["visit_priority"] = (stores["_spend_pts"] + stores["_stage_pts"]).round(2)
     stores["city_cluster"] = (

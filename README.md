@@ -47,6 +47,28 @@ Drop the latest Excel export into `data/`, then run the command above. If we hav
 
 ---
 
+## How scoring works
+
+Reseller leads are scored out of 100 across four dimensions. The top 40 by score get `dm_today = True` and fill today's Instagram DM slots.
+
+| Signal | Max pts | What it measures |
+|---|---|---|
+| `est_monthly_spend_gbp` | 30 | Revenue upside — normalised so the highest spender scores 30, everyone else scales proportionally |
+| `sales_velocity_30d` | 30 | How fast they already move product — a proxy for intent and operational readiness |
+| Stage premium | 5–20 | Relationship warmth: `warm` = 20, `contacted` = 15, `negotiating` = 10, `new` = 5 |
+| Staleness bonus | 20 | Added if `warm` or `contacted` and silent for 14+ days — re-engaging a fizzled warm lead is almost always higher ROI than a cold outreach |
+
+Store leads are scored out of 80 for visit prioritisation (not DM slots):
+
+| Signal | Max pts | What it measures |
+|---|---|---|
+| `est_monthly_spend_gbp` | 50 | Deal size dominates for stores — visit ROI is driven by ticket size, not throughput |
+| Stage premium | 10–30 | Same logic as resellers but higher absolute values, reflecting the longer store sales cycle |
+
+All weights live in the `SCORING_WEIGHTS` dict at the top of `score.py`. **These are our starting hypothesis — recalibrate after 30 days based on which scored leads actually converted.**
+
+---
+
 ## Agent design
 
 A script runs, produces output, and forgets. Our agent has three additional properties: **state** (it remembers what it did), **a loop** (it runs again tomorrow on new data without duplication), and **decision logic** (it applies rules to decide what to do, not just what to display).
