@@ -9,6 +9,7 @@ duplicates have been removed.
 """
 
 import re
+import sys
 import logging
 import pandas as pd
 from dateutil import parser as dateutil_parser
@@ -21,6 +22,22 @@ logger = logging.getLogger(__name__)
 # Each key is a raw value that might appear in the spreadsheet (lowercased +
 # stripped). The value is the canonical stage name we use everywhere.
 # ---------------------------------------------------------------------------
+# Columns that must be present in the Excel file for the pipeline to run.
+# If any are missing the pipeline will exit with a clear error rather than
+# crashing mid-run with a cryptic KeyError or AttributeError.
+REQUIRED_COLUMNS = [
+    "lead_id",            # primary key used by state.py and every downstream module
+    "handle",             # Instagram handle — deduplication key for resellers
+    "stage",              # pipeline stage: new / contacted / warm / negotiating / closed_*
+    "est_monthly_spend_gbp",  # spend estimate — biggest driver of reseller and store scores
+    "sales_velocity_30d",     # sales throughput — velocity component of reseller score
+    "first_seen_date",    # when the lead first appeared in the pipeline
+    "last_touch_date",    # last outreach date — drives staleness bonus and re-engage flag
+    "email",              # deduplication key for stores; used for dual-channel detection
+    "phone",              # determines call vs email action for negotiating stores
+    "num_touches",        # outreach count — used to pick the best row when deduplicating
+]
+
 STAGE_MAP = {
     "new":              "new",
     "new lead":         "new",
@@ -178,6 +195,17 @@ def load_pipeline(xlsx_path: str, include_day2: bool = False) -> pd.DataFrame:
         logger.info("Loaded %d rows from pipeline tab", len(df))
 
     raw_count = len(df)
+
+    # --- Column validation ---
+    missing = [col for col in REQUIRED_COLUMNS if col not in df.columns]
+    if missing:
+        print(
+            "\n❌  Pipeline aborted — the following required columns are missing "
+            f"from the Excel file:\n\n"
+            + "".join(f"    • {col}\n" for col in missing)
+            + "\nCheck that the spreadsheet matches the expected format and re-run.\n"
+        )
+        sys.exit(1)
 
     # --- Handle normalisation ---
     df["handle"] = df["handle"].apply(normalise_handle)
