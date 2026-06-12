@@ -4,6 +4,16 @@ Our BDR pipeline agent. Every morning it reads the lead spreadsheet, decides who
 
 ---
 
+## Live dashboard
+
+The latest dashboard is published automatically at:
+
+**https://noah-gershon.github.io/fleek-pipeline**
+
+Every push to `main` triggers a GitHub Actions workflow that deploys `output/dashboard.html` to GitHub Pages. Run the pipeline locally, commit the updated dashboard, and push — the live URL reflects the new runsheet within a minute or two. No manual upload needed.
+
+---
+
 ## Setup
 
 ```bash
