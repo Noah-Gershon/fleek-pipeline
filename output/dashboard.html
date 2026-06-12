@@ -1,0 +1,2117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fleek Pipeline &mdash; 2026-06-12</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  background: #f0f2f5; color: #1a1d23;
+  min-height: 100vh; display: flex; flex-direction: column;
+}
+
+/* ── Banner ──────────────────────────────────────────────────────── */
+.banner {
+  background: #1a1d23; border-bottom: 2.5px solid #f59e0b;
+  padding: 11px 32px; display: flex; justify-content: space-between;
+  align-items: center; flex-shrink: 0; gap: 12px;
+}
+.banner-title {
+  font-size: 0.97rem; font-weight: 700; color: #fff;
+  letter-spacing: 0.02em; white-space: nowrap;
+}
+.banner-right { display: flex; align-items: center; gap: 20px; flex-shrink: 0; }
+.banner-value { font-size: 0.83rem; color: #34d399; font-weight: 600; white-space: nowrap; }
+.banner-value-label { font-size: 0.72rem; color: #6b7280; font-weight: 400; margin-left: 3px; }
+.banner-date { font-size: 0.8rem; color: #6b7280; white-space: nowrap; }
+
+/* ── Layout ──────────────────────────────────────────────────────── */
+.layout { display: flex; flex: 1; min-height: 0; }
+
+nav {
+  width: 210px; flex-shrink: 0; background: #1a1d23;
+  padding: 22px 14px 24px; display: flex; flex-direction: column;
+}
+.nav-label {
+  font-size: 0.66rem; text-transform: uppercase;
+  letter-spacing: 0.12em; color: #4b5563; margin: 20px 0 8px;
+}
+.nav-label:first-child { margin-top: 0; }
+.stat {
+  font-size: 0.83rem; color: #9ca3af;
+  display: flex; justify-content: space-between; align-items: center;
+  margin-bottom: 5px; padding: 0 2px;
+}
+.stat strong { color: #f3f4f6; font-weight: 600; }
+.day2-stat span, .day2-stat strong { color: #34d399; }
+.re-stat span, .re-stat strong { color: #fb923c; }
+.dc-stat span, .dc-stat strong { color: #2dd4bf; }
+.tab-btn {
+  display: block; width: 100%; text-align: left; background: none;
+  border: none; color: #9ca3af; padding: 8px 10px; border-radius: 6px;
+  cursor: pointer; font-size: 0.86rem;
+  transition: background 0.12s, color 0.12s; margin-top: 4px;
+}
+.tab-btn.active, .tab-btn:hover { background: #2a2e38; color: #fff; }
+
+main { flex: 1; padding: 26px 30px; overflow-y: auto; min-width: 0; }
+
+/* ── Funnel ──────────────────────────────────────────────────────── */
+.funnel-card {
+  background: #fff; border-radius: 12px; padding: 20px 24px 16px;
+  margin-bottom: 20px; box-shadow: 0 1px 4px rgba(0,0,0,.07);
+  border: 1px solid #f3f4f6;
+}
+.funnel-card h3 {
+  font-size: 0.72rem; text-transform: uppercase;
+  letter-spacing: 0.1em; color: #9ca3af; margin-bottom: 16px;
+}
+.funnel-row { display: flex; align-items: center; gap: 12px; margin-bottom: 9px; }
+.funnel-badge { min-width: 96px; text-align: center; }
+.funnel-track { flex: 1; height: 20px; background: #f3f4f6; border-radius: 4px; overflow: hidden; }
+.funnel-fill { height: 100%; border-radius: 4px; transition: width 0.5s ease; }
+.funnel-count { font-size: 0.82rem; color: #374151; white-space: nowrap; min-width: 64px; text-align: right; }
+.funnel-pct { color: #9ca3af; }
+
+/* ── Re-engage panel ─────────────────────────────────────────────── */
+.reengage-panel {
+  background: #fffbeb; border: 1.5px solid #fcd34d;
+  border-radius: 12px; margin-bottom: 20px; overflow: hidden;
+}
+.reengage-header {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 13px 20px; cursor: pointer; user-select: none;
+  font-size: 0.9rem; color: #92400e;
+  background: #fef3c7; border-bottom: 1px solid #fde68a;
+}
+.reengage-header:hover { background: #fde68a; }
+.reengage-toggle { font-size: 0.78rem; color: #b45309; font-weight: 600; }
+.re-value { font-size: 0.78rem; color: #b45309; font-weight: 600; opacity: 0.85; }
+.reengage-body { padding: 16px 18px; }
+.re-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px,1fr)); gap: 10px; }
+.re-card { background: #fff; border: 1px solid #fde68a; border-radius: 8px; padding: 12px 14px; }
+.re-card-top { display: flex; align-items: center; gap: 7px; margin-bottom: 6px; flex-wrap: wrap; }
+.re-name { font-weight: 700; font-size: 0.88rem; }
+.re-days { font-size: 0.8rem; font-weight: 600; color: #b45309; margin-bottom: 3px; }
+.re-days.never-contacted { color: #d97706; font-weight: 500; }
+.re-meta { font-size: 0.76rem; color: #9ca3af; margin-bottom: 3px; }
+.re-reason { font-size: 0.75rem; color: #6b7280; line-height: 1.4; margin-top: 4px; }
+
+/* ── Dual-channel panel ──────────────────────────────────────────── */
+.dual-panel {
+  background: #f0fdfa; border: 1.5px solid #5eead4;
+  border-radius: 12px; margin-bottom: 20px; overflow: hidden;
+}
+.dual-header {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 13px 20px; cursor: pointer; user-select: none;
+  font-size: 0.9rem; color: #0d9488;
+  background: #ccfbf1; border-bottom: 1px solid #99f6e4;
+}
+.dual-header:hover { background: #99f6e4; }
+.dual-toggle { font-size: 0.78rem; color: #0d9488; font-weight: 600; }
+.dual-body { padding: 16px 18px; }
+.dual-note { font-size: 0.82rem; color: #6b7280; margin-bottom: 14px; line-height: 1.5; }
+.dc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px,1fr)); gap: 10px; }
+.dc-card { background: #fff; border: 1px solid #99f6e4; border-radius: 8px; padding: 12px 14px; }
+.dc-card-top { display: flex; align-items: center; gap: 7px; margin-bottom: 6px; flex-wrap: wrap; }
+.dc-name { font-weight: 700; font-size: 0.88rem; }
+.dc-email { font-size: 0.78rem; color: #0d9488; margin-bottom: 3px; }
+.dc-score { font-size: 0.76rem; color: #9ca3af; margin-bottom: 3px; }
+.dc-reason { font-size: 0.75rem; color: #6b7280; line-height: 1.4; margin-top: 4px; }
+
+/* ── Visit Planner ───────────────────────────────────────────────── */
+.visit-summary {
+  background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px;
+  padding: 10px 16px; font-size: 0.83rem; color: #1d4ed8; margin-bottom: 22px;
+}
+.city-group { margin-bottom: 28px; }
+.city-header {
+  display: flex; justify-content: space-between; align-items: center;
+  background: #fff; border: 1px solid #e5e7eb;
+  border-left: 4px solid #3b82f6; border-radius: 10px;
+  padding: 14px 18px; cursor: pointer; user-select: none;
+  margin-bottom: 14px; transition: background 0.12s;
+}
+.city-header:hover { background: #f8fafc; }
+.city-info { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.city-pin { font-size: 1rem; }
+.city-name { font-weight: 700; font-size: 1.05rem; color: #1a1d23; }
+.city-sep { color: #9ca3af; }
+.city-meta { font-size: 0.83rem; color: #6b7280; }
+.city-chevron { font-size: 0.78rem; color: #3b82f6; font-weight: 600; flex-shrink: 0; }
+.city-body { margin-bottom: 8px; }
+
+/* ── Tabs ────────────────────────────────────────────────────────── */
+.tab-content { display: none; }
+.tab-content.active { display: block; }
+.tab-header { display: flex; align-items: baseline; gap: 10px; margin-bottom: 18px; }
+.tab-header h2 { font-size: 1.05rem; font-weight: 700; }
+.tab-sub { font-size: 0.82rem; color: #9ca3af; }
+
+/* ── Cards ───────────────────────────────────────────────────────── */
+.cards {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(360px,1fr)); gap: 16px;
+}
+.card {
+  background: #fff; border-radius: 12px; padding: 17px 18px;
+  box-shadow: 0 1px 4px rgba(0,0,0,.07); border: 1px solid #f3f4f6;
+  transition: box-shadow 0.15s, transform 0.15s;
+}
+.card:hover { box-shadow: 0 4px 18px rgba(0,0,0,.1); transform: translateY(-1px); }
+.card.hidden { display: none; }
+.card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 6px; }
+.card-name-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; }
+.lead-name { font-weight: 700; font-size: 0.95rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 160px; }
+.card-badges { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.score-reason {
+  font-size: 0.77rem; color: #6b7280; margin-bottom: 9px; line-height: 1.4;
+  padding: 5px 8px; background: #fafafa; border-radius: 5px; border-left: 2px solid #e5e7eb;
+}
+
+/* ── Pills ───────────────────────────────────────────────────────── */
+.badge {
+  padding: 2px 9px; border-radius: 12px; font-size: 0.73rem;
+  font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; white-space: nowrap;
+}
+.pill-new {
+  background: #d1fae5; color: #065f46; border: 1px solid #6ee7b7;
+  padding: 2px 7px; border-radius: 10px; font-size: 0.67rem;
+  font-weight: 800; text-transform: uppercase; letter-spacing: 0.07em;
+}
+.pill-handled { font-size: 0.71rem; color: #9ca3af; font-style: italic; }
+.pill-dual {
+  background: #ede9fe; color: #6d28d9; padding: 2px 8px;
+  border-radius: 10px; font-size: 0.71rem; font-weight: 700;
+}
+.score-label { font-size: 0.73rem; color: #9ca3af; white-space: nowrap; }
+.card-pills { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 12px; }
+.pill-meta { font-size: 0.76rem; background: #f3f4f6; color: #6b7280; padding: 2px 8px; border-radius: 10px; }
+.pill-channel { font-size: 0.76rem; background: #eff6ff; color: #1d4ed8; padding: 2px 8px; border-radius: 10px; font-weight: 600; }
+.pill-action { font-size: 0.76rem; background: #fafafa; color: #374151; padding: 2px 8px; border-radius: 10px; border: 1px solid #f3f4f6; }
+
+/* ── Draft box ───────────────────────────────────────────────────── */
+.draft-box { background: #f8fafc; border: 1px solid #e5e7eb; border-radius: 8px; padding: 11px 14px; position: relative; }
+.copy-btn {
+  position: absolute; top: 8px; right: 8px; font-size: 0.71rem; font-weight: 600;
+  background: #e5e7eb; color: #374151; border: none; border-radius: 5px;
+  padding: 3px 9px; cursor: pointer; transition: background 0.18s, color 0.18s; z-index: 1;
+}
+.copy-btn:hover { background: #d1d5db; }
+.copy-btn.copied { background: #d1fae5; color: #065f46; }
+.draft-text {
+  font-family: inherit; font-size: 0.82rem; color: #374151;
+  white-space: pre-wrap; word-break: break-word; line-height: 1.55; padding-right: 56px; margin: 0;
+}
+
+/* ── Mark as sent ────────────────────────────────────────────────── */
+.sent-row { display: flex; justify-content: flex-end; margin-top: 8px; }
+.sent-btn {
+  font-size: 0.69rem; font-weight: 600;
+  background: #f3f4f6; color: #6b7280;
+  border: 1px solid #e5e7eb; border-radius: 5px;
+  padding: 3px 9px; cursor: pointer;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+.sent-btn:hover { background: #e5e7eb; color: #374151; }
+.sent-btn.sent { background: #d1fae5; color: #065f46; border-color: #6ee7b7; cursor: default; }
+.card.sent-card { border-color: #6ee7b7; box-shadow: 0 0 0 1.5px #6ee7b7 inset; }
+.sent-stat span { color: #34d399; }
+.sent-stat strong { color: #34d399; }
+.export-btn {
+  width: 100%; margin-top: 8px;
+  background: #2a2e38; color: #9ca3af;
+  border: 1px solid #374151; border-radius: 6px;
+  padding: 6px 10px; font-size: 0.76rem;
+  cursor: pointer; text-align: left;
+  transition: background 0.12s, color 0.12s;
+}
+.export-btn:hover { background: #374151; color: #f3f4f6; }
+
+/* ── City filter (Store Outreach tab) ────────────────────────────── */
+.filter-bar { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 18px; }
+.city-btn {
+  background: #f3f4f6; border: 1.5px solid transparent;
+  border-radius: 20px; padding: 5px 15px; font-size: 0.79rem;
+  font-weight: 500; cursor: pointer; transition: all 0.13s;
+}
+.city-btn:hover { border-color: #d1d5db; }
+.city-btn.active { background: #1a1d23; color: #fff; border-color: #1a1d23; }
+
+.empty { color: #9ca3af; font-size: 0.9rem; text-align: center; padding: 40px 0; }
+
+/* ── Mobile ──────────────────────────────────────────────────────── */
+@media (max-width: 768px) {
+  .banner { padding: 11px 16px; flex-wrap: wrap; gap: 6px; }
+  .banner-title { font-size: 0.85rem; }
+  .banner-right { gap: 12px; }
+  .layout { flex-direction: column; }
+  nav {
+    width: 100%; flex-direction: row; flex-wrap: wrap;
+    padding: 10px 14px; gap: 6px; align-items: center;
+  }
+  .nav-label { display: none; }
+  .stat { background: #2a2e38; border-radius: 8px; padding: 4px 10px; width: auto; font-size: 0.76rem; gap: 6px; }
+  .tab-btn { display: inline-block; width: auto; padding: 6px 13px; font-size: 0.81rem; }
+  main { padding: 14px 16px; }
+  .cards { grid-template-columns: 1fr; }
+  .re-grid, .dc-grid { grid-template-columns: 1fr; }
+  .lead-name { max-width: 120px; }
+  .funnel-badge { min-width: 74px; font-size: 0.68rem; }
+  .city-name { font-size: 0.95rem; }
+}
+</style>
+</head>
+<body>
+
+<header class="banner">
+  <span class="banner-title">Fleek Acquisition Pipeline &mdash; Daily Runsheet</span>
+  <div class="banner-right">
+    <span class="banner-value">
+      £6.0M<span class="banner-value-label">est. annual pipeline</span>
+    </span>
+    <span class="banner-date">Friday 12 June 2026</span>
+  </div>
+</header>
+
+<div class="layout">
+<nav>
+  <div class="nav-label">Summary</div>
+  <div class="stat"><span>Total leads</span><strong>167</strong></div>
+  <div class="stat"><span>Resellers</span><strong>150</strong></div>
+  <div class="stat"><span>Stores</span><strong>17</strong></div>
+  <div class="stat"><span>DMs today</span><strong>40</strong></div>
+  <div class="stat"><span>Emails</span><strong>17</strong></div>
+  <div class="stat"><span>Calls</span><strong>2</strong></div>
+  <div class="stat re-stat"><span>Re-engage today</span><strong>96</strong></div>
+  <div class="stat dc-stat"><span>Dual-channel</span><strong>8</strong></div>
+  
+  <div class="stat sent-stat"><span>DMs sent today</span><strong><span id="sent-count">0</span>&thinsp;/&thinsp;40</strong></div>
+  <button class="export-btn" onclick="exportSent()">&#11015; Export sent list</button>
+  <div class="nav-label">Views</div>
+  <button class="tab-btn active" onclick="showTab('dms',this)">&#128172; DMs Today</button>
+  <button class="tab-btn" onclick="showTab('stores',this)">&#9993;&#65039; Store Outreach</button>
+  <button class="tab-btn" onclick="showTab('visit',this)">&#x1F4CD; Visit Planner</button>
+</nav>
+
+<main>
+
+  <div class="reengage-panel" id="reengage-panel">
+  <div class="reengage-header" onclick="toggleReengage()">
+    <span>&#x1F525; <strong>96 warm leads gone quiet</strong> — re-engage today &nbsp;<span class="re-value">£4.1M est. value at risk</span></span>
+    <span class="reengage-toggle" id="reengage-toggle">&#9660; Hide</span>
+  </div>
+  <div class="reengage-body" id="reengage-body">
+    <div class="re-grid"><div class="re-card">  <div class="re-card-top"><span class="re-name">stitchmothvintage</span><span class="badge" style="background:#fef3c7;color:#b45309">warm</span></div>  <div class="re-days">&#x23F0; 123 days silent</div>  <div class="re-meta">Score: 99.7</div>  <div class=re-reason>High velocity (211 sales/mo) + High spend (£9,000/mo) + warm stage + 123 days since last touch.</div></div>
+<div class="re-card">  <div class="re-card-top"><span class="re-name">tonicstitchthreads</span><span class="badge" style="background:#fef3c7;color:#b45309">warm</span></div>  <div class="re-days">&#x23F0; 158 days silent</div>  <div class="re-meta">Score: 96.6</div>  <div class=re-reason>High velocity (189 sales/mo) + High spend (£9,000/mo) + warm stage + 158 days since last touch.</div></div>
+<div class="re-card">  <div class="re-card-top"><span class="re-name">staticvintage</span><span class="badge" style="background:#fef3c7;color:#b45309">warm</span></div>  <div class="re-days">&#x23F0; 121 days silent</div>  <div class="re-meta">Score: 95.8</div>  <div class=re-reason>High velocity (183 sales/mo) + High spend (£9,000/mo) + warm stage + 121 days since last touch.</div></div>
+<div class="re-card">  <div class="re-card-top"><span class="re-name">cindershop</span><span class="badge" style="background:#fef3c7;color:#b45309">warm</span></div>  <div class="re-days">&#x23F0; 170 days silent</div>  <div class="re-meta">Score: 94.2</div>  <div class=re-reason>High velocity (172 sales/mo) + High spend (£9,000/mo) + warm stage + 170 days since last touch.</div></div>
+<div class="re-card">  <div class="re-card-top"><span class="re-name">moththreads</span><span class="badge" style="background:#dbeafe;color:#1d4ed8">contacted</span></div>  <div class="re-days">&#x23F0; 112 days silent</div>  <div class="re-meta">Score: 94.0</div>  <div class=re-reason>High velocity (206 sales/mo) + High spend (£9,000/mo) + contacted + 112 days since last touch.</div></div>
+<div class="re-card">  <div class="re-card-top"><span class="re-name">tonicthrift_uk</span><span class="badge" style="background:#dbeafe;color:#1d4ed8">contacted</span></div>  <div class="re-days">&#x23F0; 111 days silent</div>  <div class="re-meta">Score: 93.3</div>  <div class=re-reason>High velocity (201 sales/mo) + High spend (£9,000/mo) + contacted + 111 days since last touch.</div></div>
+<div class="re-card">  <div class="re-card-top"><span class="re-name">marrowloomgallery</span><span class="badge" style="background:#fef3c7;color:#b45309">warm</span></div>  <div class="re-days">&#x23F0; 106 days silent</div>  <div class="re-meta">Score: 93.1</div>  <div class=re-reason>High velocity (164 sales/mo) + High spend (£9,000/mo) + warm stage + 106 days since last touch.</div></div>
+<div class="re-card">  <div class="re-card-top"><span class="re-name">vaultstore</span><span class="badge" style="background:#dbeafe;color:#1d4ed8">contacted</span></div>  <div class="re-days">&#x23F0; 169 days silent</div>  <div class="re-meta">Score: 92.0</div>  <div class=re-reason>High velocity (192 sales/mo) + High spend (£9,000/mo) + contacted + 169 days since last touch.</div></div>
+<div class="re-card">  <div class="re-card-top"><span class="re-name">giltvintage</span><span class="badge" style="background:#dbeafe;color:#1d4ed8">contacted</span></div>  <div class="re-days">&#x23F0; 105 days silent</div>  <div class="re-meta">Score: 91.9</div>  <div class=re-reason>High velocity (191 sales/mo) + High spend (£9,000/mo) + contacted + 105 days since last touch.</div></div>
+<div class="re-card">  <div class="re-card-top"><span class="re-name">vntg__</span><span class="badge" style="background:#dbeafe;color:#1d4ed8">contacted</span></div>  <div class="re-days">&#x23F0; 143 days silent</div>  <div class="re-meta">Score: 91.2</div>  <div class=re-reason>High velocity (186 sales/mo) + High spend (£9,000/mo) + contacted + 143 days since last touch.</div></div>
+<div class="re-card">  <div class="re-card-top"><span class="re-name">marrowstudio</span><span class="badge" style="background:#fef3c7;color:#b45309">warm</span></div>  <div class="re-days">&#x23F0; 106 days silent</div>  <div class="re-meta">Score: 90.0</div>  <div class=re-reason>High velocity (142 sales/mo) + High spend (£9,000/mo) + warm stage + 106 days since last touch.</div></div>
+<div class="re-card">  <div class="re-card-top"><span class="re-name">cindersupply</span><span class="badge" style="background:#fef3c7;color:#b45309">warm</span></div>  <div class="re-days">&#x23F0; 147 days silent</div>  <div class="re-meta">Score: 89.3</div>  <div class=re-reason>Velocity 137 sales/mo + High spend (£9,000/mo) + warm stage + 147 days since last touch.</div></div>
+<div class="re-card">  <div class="re-card-top"><span class="re-name">retrodenimcollective</span><span class="badge" style="background:#fef3c7;color:#b45309">warm</span></div>  <div class="re-days">&#x23F0; 179 days silent</div>  <div class="re-meta">Score: 89.3</div>  <div class=re-reason>Velocity 137 sales/mo + High spend (£9,000/mo) + warm stage + 179 days since last touch.</div></div>
+<div class="re-card">  <div class="re-card-top"><span class="re-name">vaultvntgvintage</span><span class="badge" style="background:#fef3c7;color:#b45309">warm</span></div>  <div class="re-days">&#x23F0; 107 days silent</div>  <div class="re-meta">Score: 88.2</div>  <div class=re-reason>Velocity 129 sales/mo + High spend (£9,000/mo) + warm stage + 107 days since last touch.</div></div>
+<div class="re-card">  <div class="re-card-top"><span class="re-name">relicy2k_uk</span><span class="badge" style="background:#dbeafe;color:#1d4ed8">contacted</span></div>  <div class="re-days">&#x23F0; 107 days silent</div>  <div class="re-meta">Score: 87.7</div>  <div class=re-reason>High velocity (161 sales/mo) + High spend (£9,000/mo) + contacted + 107 days since last touch.</div></div>
+<div class="re-card">  <div class="re-card-top"><span class="re-name">embermarrowco</span><span class="badge" style="background:#fef3c7;color:#b45309">warm</span></div>  <div class="re-days">&#x23F0; 148 days silent</div>  <div class="re-meta">Score: 86.9</div>  <div class=re-reason>Velocity 120 sales/mo + High spend (£9,000/mo) + warm stage + 148 days since last touch.</div></div>
+<div class="re-card">  <div class="re-card-top"><span class="re-name">sableco</span><span class="badge" style="background:#fef3c7;color:#b45309">warm</span></div>  <div class="re-days">&#x23F0; 166 days silent</div>  <div class="re-meta">Score: 86.9</div>  <div class=re-reason>Velocity 120 sales/mo + High spend (£9,000/mo) + warm stage + 166 days since last touch.</div></div>
+<div class="re-card">  <div class="re-card-top"><span class="re-name">loomcollective</span><span class="badge" style="background:#dbeafe;color:#1d4ed8">contacted</span></div>  <div class="re-days">&#x23F0; 184 days silent</div>  <div class="re-meta">Score: 86.7</div>  <div class=re-reason>High velocity (154 sales/mo) + High spend (£9,000/mo) + contacted + 184 days since last touch.</div></div>
+<div class="re-card">  <div class="re-card-top"><span class="re-name">plumetonicthreads</span><span class="badge" style="background:#fef3c7;color:#b45309">warm</span></div>  <div class="re-days">&#x23F0; 162 days silent</div>  <div class="re-meta">Score: 85.5</div>  <div class=re-reason>Velocity 110 sales/mo + High spend (£9,000/mo) + warm stage + 162 days since last touch.</div></div>
+<div class="re-card">  <div class="re-card-top"><span class="re-name">cobaltvintage</span><span class="badge" style="background:#dbeafe;color:#1d4ed8">contacted</span></div>  <div class="re-days">&#x23F0; 243 days silent</div>  <div class="re-meta">Score: 83.2</div>  <div class=re-reason>Velocity 129 sales/mo + High spend (£9,000/mo) + contacted + 243 days since last touch.</div></div>
+<div class="re-card">  <div class="re-card-top"><span class="re-name">waxretrothreads</span><span class="badge" style="background:#fef3c7;color:#b45309">warm</span></div>  <div class="re-days">&#x23F0; 114 days silent</div>  <div class="re-meta">Score: 82.7</div>  <div class=re-reason>Velocity 90 sales/mo + High spend (£9,000/mo) + warm stage + 114 days since last touch.</div></div>
+<div class="re-card">  <div class="re-card-top"><span class="re-name">reworkedrelic_</span><span class="badge" style="background:#fef3c7;color:#b45309">warm</span></div>  <div class="re-days">&#x23F0; 138 days silent</div>  <div class="re-meta">Score: 82.2</div>  <div class=re-reason>Velocity 87 sales/mo + High spend (£9,000/mo) + warm stage + 138 days since last touch.</div></div>
+<div class="re-card">  <div class="re-card-top"><span class="re-name">heritageretrothreads</span><span class="badge" style="background:#dbeafe;color:#1d4ed8">contacted</span></div>  <div class="re-days">&#x23F0; 116 days silent</div>  <div class="re-meta">Score: 81.5</div>  <div class=re-reason>Velocity 117 sales/mo + High spend (£9,000/mo) + contacted + 116 days since last touch.</div></div>
+<div class="re-card">  <div class="re-card-top"><span class="re-name">archivesupply</span><span class="badge" style="background:#dbeafe;color:#1d4ed8">contacted</span></div>  <div class="re-days">&#x23F0; 114 days silent</div>  <div class="re-meta">Score: 81.3</div>  <div class=re-reason>Velocity 116 sales/mo + High spend (£9,000/mo) + contacted + 114 days since last touch.</div></div>
+<div class="re-card">  <div class="re-card-top"><span class="re-name">reworkedreworkedthreads</span><span class="badge" style="background:#dbeafe;color:#1d4ed8">contacted</span></div>  <div class="re-days">&#x23F0; 110 days silent</div>  <div class="re-meta">Score: 78.1</div>  <div class=re-reason>Velocity 93 sales/mo + High spend (£9,000/mo) + contacted + 110 days since last touch.</div></div>
+<div class="re-card">  <div class="re-card-top"><span class="re-name">thriftco</span><span class="badge" style="background:#fef3c7;color:#b45309">warm</span></div>  <div class="re-days">&#x23F0; 117 days silent</div>  <div class="re-meta">Score: 75.6</div>  <div class=re-reason>Velocity 40 sales/mo + High spend (£9,000/mo) + warm stage + 117 days since last touch.</div></div>
+<div class="re-card">  <div class="re-card-top"><span class="re-name">plumecollective</span><span class="badge" style="background:#fef3c7;color:#b45309">warm</span></div>  <div class="re-days">&#x23F0; 133 days silent</div>  <div class="re-meta">Score: 67.8</div>  <div class=re-reason>Velocity 45 sales/mo + High spend (£6,440/mo) + warm stage + 133 days since last touch.</div></div>
+<div class="re-card">  <div class="re-card-top"><span class="re-name">vntgfinds</span><span class="badge" style="background:#fef3c7;color:#b45309">warm</span></div>  <div class="re-days">&#x23F0; 112 days silent</div>  <div class="re-meta">Score: 61.4</div>  <div class=re-reason>Spend £5,100/mo + warm stage + 112 days since last touch.</div></div>
+<div class="re-card">  <div class="re-card-top"><span class="re-name">giltthrift_</span><span class="badge" style="background:#fef3c7;color:#b45309">warm</span></div>  <div class="re-days">&#x23F0; 152 days silent</div>  <div class="re-meta">Score: 56.6</div>  <div class=re-reason>Velocity 38 sales/mo + Spend £3,380/mo + warm stage + 152 days since last touch.</div></div>
+<div class="re-card">  <div class="re-card-top"><span class="re-name">toniccollective</span><span class="badge" style="background:#fef3c7;color:#b45309">warm</span></div>  <div class="re-days">&#x23F0; 110 days silent</div>  <div class="re-meta">Score: 55.8</div>  <div class=re-reason>Spend £3,340/mo + warm stage + 110 days since last touch.</div></div>
+<div class="re-card">  <div class="re-card-top"><span class="re-name">fadedstaticsupply</span><span class="badge" style="background:#fef3c7;color:#b45309">warm</span></div>  <div class="re-days">&#x23F0; 148 days silent</div>  <div class="re-meta">Score: 54.7</div>  <div class=re-reason>Velocity 39 sales/mo + Spend £2,770/mo + warm stage + 148 days since last touch.</div></div>
+<div class="re-card">  <div class="re-card-top"><span class="re-name">curatedcuratedcollective</span><span class="badge" style="background:#fef3c7;color:#b45309">warm</span></div>  <div class="re-days">&#x23F0; 106 days silent</div>  <div class="re-meta">Score: 54.2</div>  <div class=re-reason>Velocity 39 sales/mo + Spend £2,600/mo + warm stage + 106 days since last touch.</div></div>
+<div class="re-card">  <div class="re-card-top"><span class="re-name">loomthriftfinds</span><span class="badge" style="background:#dbeafe;color:#1d4ed8">contacted</span></div>  <div class="re-days">&#x23F0; 117 days silent</div>  <div class="re-meta">Score: 53.1</div>  <div class=re-reason>Velocity 40 sales/mo + Spend £3,750/mo + contacted + 117 days since last touch.</div></div>
+<div class="re-card">  <div class="re-card-top"><span class="re-name">grailmothco</span><span class="badge" style="background:#fef3c7;color:#b45309">warm</span></div>  <div class="re-days">&#x23F0; 104 days silent</div>  <div class="re-meta">Score: 52.9</div>  <div class=re-reason>Spend £2,480/mo + warm stage + 104 days since last touch.</div></div>
+<div class="re-card">  <div class="re-card-top"><span class="re-name">sableshop</span><span class="badge" style="background:#fef3c7;color:#b45309">warm</span></div>  <div class="re-days">&#x23F0; 111 days silent</div>  <div class="re-meta">Score: 51.6</div>  <div class=re-reason>Velocity 38 sales/mo + Spend £1,890/mo + warm stage + 111 days since last touch.</div></div>
+<div class="re-card">  <div class="re-card-top"><span class="re-name">atticcollective</span><span class="badge" style="background:#fef3c7;color:#b45309">warm</span></div>  <div class="re-days">&#x23F0; 168 days silent</div>  <div class="re-meta">Score: 51.5</div>  <div class=re-reason>Spend £2,340/mo + warm stage + 168 days since last touch.</div></div>
+<div class="re-card">  <div class="re-card-top"><span class="re-name">archivestatic_uk</span><span class="badge" style="background:#fef3c7;color:#b45309">warm</span></div>  <div class="re-days">&#x23F0; 105 days silent</div>  <div class="re-meta">Score: 51.2</div>  <div class=re-reason>Spend £2,210/mo + warm stage + 105 days since last touch.</div></div>
+<div class="re-card">  <div class="re-card-top"><span class="re-name">heritagestaticarchive</span><span class="badge" style="background:#fef3c7;color:#b45309">warm</span></div>  <div class="re-days">&#x23F0; 120 days silent</div>  <div class="re-meta">Score: 51.1</div>  <div class=re-reason>Spend £2,180/mo + warm stage + 120 days since last touch.</div></div>
+<div class="re-card">  <div class="re-card-top"><span class="re-name">archiveatticvintage</span><span class="badge" style="background:#fef3c7;color:#b45309">warm</span></div>  <div class="re-days">&#x23F0; 113 days silent</div>  <div class="re-meta">Score: 50.5</div>  <div class=re-reason>Spend £1,870/mo + warm stage + 113 days since last touch.</div></div>
+<div class="re-card">  <div class="re-card-top"><span class="re-name">sepiavaultstore</span><span class="badge" style="background:#fef3c7;color:#b45309">warm</span></div>  <div class="re-days">&#x23F0; 112 days silent</div>  <div class="re-meta">Score: 50.0</div>  <div class=re-reason>Spend £1,720/mo + warm stage + 112 days since last touch.</div></div>
+<div class="re-card">  <div class="re-card-top"><span class="re-name">giltwornarchive</span><span class="badge" style="background:#fef3c7;color:#b45309">warm</span></div>  <div class="re-days">&#x23F0; 103 days silent</div>  <div class="re-meta">Score: 49.7</div>  <div class=re-reason>Spend £1,680/mo + warm stage + 103 days since last touch.</div></div>
+<div class="re-card">  <div class="re-card-top"><span class="re-name">heritage__</span><span class="badge" style="background:#dbeafe;color:#1d4ed8">contacted</span></div>  <div class="re-days">&#x23F0; 116 days silent</div>  <div class="re-meta">Score: 49.3</div>  <div class=re-reason>Spend £2,900/mo + contacted + 116 days since last touch.</div></div>
+<div class="re-card">  <div class="re-card-top"><span class="re-name">retrosepiavintage</span><span class="badge" style="background:#fef3c7;color:#b45309">warm</span></div>  <div class="re-days">&#x23F0; 129 days silent</div>  <div class="re-meta">Score: 49.0</div>  <div class=re-reason>warm stage + 129 days since last touch.</div></div>
+<div class="re-card">  <div class="re-card-top"><span class="re-name">emberarchive</span><span class="badge" style="background:#fef3c7;color:#b45309">warm</span></div>  <div class="re-days">&#x23F0; 168 days silent</div>  <div class="re-meta">Score: 48.8</div>  <div class=re-reason>warm stage + 168 days since last touch.</div></div>
+<div class="re-card">  <div class="re-card-top"><span class="re-name">stitchsupply</span><span class="badge" style="background:#fef3c7;color:#b45309">warm</span></div>  <div class="re-days">&#x23F0; 41 days silent</div>  <div class="re-meta">Score: 48.6</div>  <div class=re-reason>warm stage + 41 days since last touch.</div></div>
+<div class="re-card">  <div class="re-card-top"><span class="re-name">mothcollective</span><span class="badge" style="background:#dbeafe;color:#1d4ed8">contacted</span></div>  <div class="re-days">&#x23F0; 167 days silent</div>  <div class="re-meta">Score: 47.8</div>  <div class=re-reason>Velocity 39 sales/mo + Spend £2,180/mo + contacted + 167 days since last touch.</div></div>
+<div class="re-card">  <div class="re-card-top"><span class="re-name">y2kretroarchive</span><span class="badge" style="background:#fef3c7;color:#b45309">warm</span></div>  <div class="re-days">&#x23F0; 108 days silent</div>  <div class="re-meta">Score: 47.8</div>  <div class=re-reason>warm stage + 108 days since last touch.</div></div>
+<div class="re-card">  <div class="re-card-top"><span class="re-name">prelovedgallery</span><span class="badge" style="background:#dbeafe;color:#1d4ed8">contacted</span></div>  <div class="re-days">&#x23F0; 139 days silent</div>  <div class="re-meta">Score: 47.7</div>  <div class=re-reason>Velocity 39 sales/mo + Spend £2,160/mo + contacted + 139 days since last touch.</div></div>
+<div class="re-card">  <div class="re-card-top"><span class="re-name">emberfadedsupply</span><span class="badge" style="background:#fef3c7;color:#b45309">warm</span></div>  <div class="re-days">&#x23F0; 107 days silent</div>  <div class="re-meta">Score: 47.7</div>  <div class=re-reason>warm stage + 107 days since last touch.</div></div>
+<div class="re-card">  <div class="re-card-top"><span class="re-name">giltcollective</span><span class="badge" style="background:#fef3c7;color:#b45309">warm</span></div>  <div class="re-days">&#x23F0; 118 days silent</div>  <div class="re-meta">Score: 47.6</div>  <div class=re-reason>Velocity 40 sales/mo + warm stage + 118 days since last touch.</div></div>
+<div class="re-card">  <div class="re-card-top"><span class="re-name">heritagegallery</span><span class="badge" style="background:#fef3c7;color:#b45309">warm</span></div>  <div class="re-days">&#x23F0; 168 days silent</div>  <div class="re-meta">Score: 47.0</div>  <div class=re-reason>warm stage + 168 days since last touch.</div></div>
+<div class="re-card">  <div class="re-card-top"><span class="re-name">vaultstudio</span><span class="badge" style="background:#fef3c7;color:#b45309">warm</span></div>  <div class="re-days">&#x23F0; 133 days silent</div>  <div class="re-meta">Score: 46.6</div>  <div class=re-reason>warm stage + 133 days since last touch.</div></div>
+<div class="re-card">  <div class="re-card-top"><span class="re-name">relicthreadbare__</span><span class="badge" style="background:#fef3c7;color:#b45309">warm</span></div>  <div class="re-days">&#x23F0; 122 days silent</div>  <div class="re-meta">Score: 46.5</div>  <div class=re-reason>warm stage + 122 days since last touch.</div></div>
+<div class="re-card">  <div class="re-card-top"><span class="re-name">vaultrelicfinds</span><span class="badge" style="background:#fef3c7;color:#b45309">warm</span></div>  <div class="re-days">&#x23F0; 102 days silent</div>  <div class="re-meta">Score: 46.2</div>  <div class=re-reason>warm stage + 102 days since last touch.</div></div>
+<div class="re-card">  <div class="re-card-top"><span class="re-name">tonicrummagecollective</span><span class="badge" style="background:#fef3c7;color:#b45309">warm</span></div>  <div class="re-days">&#x23F0; 131 days silent</div>  <div class="re-meta">Score: 45.4</div>  <div class=re-reason>warm stage + 131 days since last touch.</div></div>
+<div class="re-card">  <div class="re-card-top"><span class="re-name">stitch_</span><span class="badge" style="background:#dbeafe;color:#1d4ed8">contacted</span></div>  <div class="re-days">&#x23F0; 106 days silent</div>  <div class="re-meta">Score: 45.3</div>  <div class=re-reason>Spend £1,650/mo + contacted + 106 days since last touch.</div></div>
+<div class="re-card">  <div class="re-card-top"><span class="re-name">denimretrosupply</span><span class="badge" style="background:#fef3c7;color:#b45309">warm</span></div>  <div class="re-days">&#x23F0; 155 days silent</div>  <div class="re-meta">Score: 45.0</div>  <div class=re-reason>warm stage + 155 days since last touch.</div></div>
+<div class="re-card">  <div class="re-card-top"><span class="re-name">driftco</span><span class="badge" style="background:#fef3c7;color:#b45309">warm</span></div>  <div class="re-days">&#x23F0; 163 days silent</div>  <div class="re-meta">Score: 45.0</div>  <div class=re-reason>warm stage + 163 days since last touch.</div></div>
+<div class="re-card">  <div class="re-card-top"><span class="re-name">fadedhazelarchive</span><span class="badge" style="background:#fef3c7;color:#b45309">warm</span></div>  <div class="re-days">&#x23F0; 104 days silent</div>  <div class="re-meta">Score: 44.9</div>  <div class=re-reason>warm stage + 104 days since last touch.</div></div>
+<div class="re-card">  <div class="re-card-top"><span class="re-name">driftarchive</span><span class="badge" style="background:#fef3c7;color:#b45309">warm</span></div>  <div class="re-days">&#x23F0; 111 days silent</div>  <div class="re-meta">Score: 44.7</div>  <div class=re-reason>warm stage + 111 days since last touch.</div></div>
+<div class="re-card">  <div class="re-card-top"><span class="re-name">thriftgrailgallery</span><span class="badge" style="background:#fef3c7;color:#b45309">warm</span></div>  <div class="re-days">&#x23F0; 130 days silent</div>  <div class="re-meta">Score: 44.7</div>  <div class=re-reason>warm stage + 130 days since last touch.</div></div>
+<div class="re-card">  <div class="re-card-top"><span class="re-name">sablesupply</span><span class="badge" style="background:#dbeafe;color:#1d4ed8">contacted</span></div>  <div class="re-days">&#x23F0; 141 days silent</div>  <div class="re-meta">Score: 44.3</div>  <div class=re-reason>contacted + 141 days since last touch.</div></div>
+<div class="re-card">  <div class="re-card-top"><span class="re-name">y2kpreloved_</span><span class="badge" style="background:#fef3c7;color:#b45309">warm</span></div>  <div class="re-days">&#x23F0; 105 days silent</div>  <div class="re-meta">Score: 44.2</div>  <div class=re-reason>warm stage + 105 days since last touch.</div></div>
+<div class="re-card">  <div class="re-card-top"><span class="re-name">wornfinds</span><span class="badge" style="background:#dbeafe;color:#1d4ed8">contacted</span></div>  <div class="re-days">&#x23F0; 104 days silent</div>  <div class="re-meta">Score: 44.2</div>  <div class=re-reason>Spend £1,610/mo + contacted + 104 days since last touch.</div></div>
+<div class="re-card">  <div class="re-card-top"><span class="re-name">thriftretrogallery</span><span class="badge" style="background:#fef3c7;color:#b45309">warm</span></div>  <div class="re-days">&#x23F0; 170 days silent</div>  <div class="re-meta">Score: 43.4</div>  <div class=re-reason>warm stage + 170 days since last touch.</div></div>
+<div class="re-card">  <div class="re-card-top"><span class="re-name">y2kvaultcollective</span><span class="badge" style="background:#fef3c7;color:#b45309">warm</span></div>  <div class="re-days">&#x23F0; 160 days silent</div>  <div class="re-meta">Score: 42.9</div>  <div class=re-reason>warm stage + 160 days since last touch.</div></div>
+<div class="re-card">  <div class="re-card-top"><span class="re-name">curateddenimarchive</span><span class="badge" style="background:#fef3c7;color:#b45309">warm</span></div>  <div class="re-days">&#x23F0; 143 days silent</div>  <div class="re-meta">Score: 42.8</div>  <div class=re-reason>warm stage + 143 days since last touch.</div></div>
+<div class="re-card">  <div class="re-card-top"><span class="re-name">vntgcobaltarchive</span><span class="badge" style="background:#fef3c7;color:#b45309">warm</span></div>  <div class="re-days">&#x23F0; 162 days silent</div>  <div class="re-meta">Score: 42.8</div>  <div class=re-reason>warm stage + 162 days since last touch.</div></div>
+<div class="re-card">  <div class="re-card-top"><span class="re-name">cobaltfadedstore</span><span class="badge" style="background:#fef3c7;color:#b45309">warm</span></div>  <div class="re-days">&#x23F0; 158 days silent</div>  <div class="re-meta">Score: 42.7</div>  <div class=re-reason>warm stage + 158 days since last touch.</div></div>
+<div class="re-card">  <div class="re-card-top"><span class="re-name">plumegrailx</span><span class="badge" style="background:#dbeafe;color:#1d4ed8">contacted</span></div>  <div class="re-days">&#x23F0; 102 days silent</div>  <div class="re-meta">Score: 42.5</div>  <div class=re-reason>contacted + 102 days since last touch.</div></div>
+<div class="re-card">  <div class="re-card-top"><span class="re-name">cobaltcollective</span><span class="badge" style="background:#dbeafe;color:#1d4ed8">contacted</span></div>  <div class="re-days">&#x23F0; 104 days silent</div>  <div class="re-meta">Score: 42.5</div>  <div class=re-reason>contacted + 104 days since last touch.</div></div>
+<div class="re-card">  <div class="re-card-top"><span class="re-name">reworkedfinds</span><span class="badge" style="background:#dbeafe;color:#1d4ed8">contacted</span></div>  <div class="re-days">&#x23F0; 182 days silent</div>  <div class="re-meta">Score: 42.4</div>  <div class=re-reason>contacted + 182 days since last touch.</div></div>
+<div class="re-card">  <div class="re-card-top"><span class="re-name">drift_</span><span class="badge" style="background:#dbeafe;color:#1d4ed8">contacted</span></div>  <div class="re-days">&#x23F0; 143 days silent</div>  <div class="re-meta">Score: 42.4</div>  <div class=re-reason>contacted + 143 days since last touch.</div></div>
+<div class="re-card">  <div class="re-card-top"><span class="re-name">tonictonicfinds</span><span class="badge" style="background:#fef3c7;color:#b45309">warm</span></div>  <div class="re-days">&#x23F0; 102 days silent</div>  <div class="re-meta">Score: 42.2</div>  <div class=re-reason>warm stage + 102 days since last touch.</div></div>
+<div class="re-card">  <div class="re-card-top"><span class="re-name">prelovedco</span><span class="badge" style="background:#fef3c7;color:#b45309">warm</span></div>  <div class="re-days">&#x23F0; 140 days silent</div>  <div class="re-meta">Score: 41.8</div>  <div class=re-reason>warm stage + 140 days since last touch.</div></div>
+<div class="re-card">  <div class="re-card-top"><span class="re-name">loomgallery</span><span class="badge" style="background:#fef3c7;color:#b45309">warm</span></div>  <div class="re-days">&#x23F0; 146 days silent</div>  <div class="re-meta">Score: 41.7</div>  <div class=re-reason>warm stage + 146 days since last touch.</div></div>
+<div class="re-card">  <div class="re-card-top"><span class="re-name">wornsupply</span><span class="badge" style="background:#dbeafe;color:#1d4ed8">contacted</span></div>  <div class="re-days">&#x23F0; 108 days silent</div>  <div class="re-meta">Score: 41.4</div>  <div class=re-reason>contacted + 108 days since last touch.</div></div>
+<div class="re-card">  <div class="re-card-top"><span class="re-name">plumecobaltvintage</span><span class="badge" style="background:#fef3c7;color:#b45309">warm</span></div>  <div class="re-days">&#x23F0; 104 days silent</div>  <div class="re-meta">Score: 40.7</div>  <div class=re-reason>warm stage + 104 days since last touch.</div></div>
+<div class="re-card">  <div class="re-card-top"><span class="re-name">plumetonicgallery</span><span class="badge" style="background:#dbeafe;color:#1d4ed8">contacted</span></div>  <div class="re-days">&#x23F0; 104 days silent</div>  <div class="re-meta">Score: 40.6</div>  <div class=re-reason>Velocity 36 sales/mo + contacted + 104 days since last touch.</div></div>
+<div class="re-card">  <div class="re-card-top"><span class="re-name">vntg_uk</span><span class="badge" style="background:#fef3c7;color:#b45309">warm</span></div>  <div class="re-days">&#x23F0; 141 days silent</div>  <div class="re-meta">Score: 40.5</div>  <div class=re-reason>warm stage + 141 days since last touch.</div></div>
+<div class="re-card">  <div class="re-card-top"><span class="re-name">curatedstudio</span><span class="badge" style="background:#dbeafe;color:#1d4ed8">contacted</span></div>  <div class="re-days">&#x23F0; 106 days silent</div>  <div class="re-meta">Score: 40.2</div>  <div class=re-reason>contacted + 106 days since last touch.</div></div>
+<div class="re-card">  <div class="re-card-top"><span class="re-name">reworkedgallery</span><span class="badge" style="background:#dbeafe;color:#1d4ed8">contacted</span></div>  <div class="re-days">&#x23F0; 117 days silent</div>  <div class="re-meta">Score: 40.0</div>  <div class=re-reason>contacted + 117 days since last touch.</div></div>
+<div class="re-card">  <div class="re-card-top"><span class="re-name">retrowornfinds</span><span class="badge" style="background:#dbeafe;color:#1d4ed8">contacted</span></div>  <div class="re-days">&#x23F0; 112 days silent</div>  <div class="re-meta">Score: 39.7</div>  <div class=re-reason>contacted + 112 days since last touch.</div></div>
+<div class="re-card">  <div class="re-card-top"><span class="re-name">archive__</span><span class="badge" style="background:#dbeafe;color:#1d4ed8">contacted</span></div>  <div class="re-days">&#x23F0; 175 days silent</div>  <div class="re-meta">Score: 39.7</div>  <div class=re-reason>contacted + 175 days since last touch.</div></div>
+<div class="re-card">  <div class="re-card-top"><span class="re-name">wornvintage</span><span class="badge" style="background:#dbeafe;color:#1d4ed8">contacted</span></div>  <div class="re-days">&#x23F0; 104 days silent</div>  <div class="re-meta">Score: 38.9</div>  <div class=re-reason>contacted + 104 days since last touch.</div></div>
+<div class="re-card">  <div class="re-card-top"><span class="re-name">loomstore</span><span class="badge" style="background:#dbeafe;color:#1d4ed8">contacted</span></div>  <div class="re-days">&#x23F0; 119 days silent</div>  <div class="re-meta">Score: 38.5</div>  <div class=re-reason>contacted + 119 days since last touch.</div></div>
+<div class="re-card">  <div class="re-card-top"><span class="re-name">denimgallery</span><span class="badge" style="background:#dbeafe;color:#1d4ed8">contacted</span></div>  <div class="re-days">&#x23F0; 106 days silent</div>  <div class="re-meta">Score: 37.6</div>  <div class=re-reason>contacted + 106 days since last touch.</div></div>
+<div class="re-card">  <div class="re-card-top"><span class="re-name">sepiacollective</span><span class="badge" style="background:#dbeafe;color:#1d4ed8">contacted</span></div>  <div class="re-days">&#x23F0; 112 days silent</div>  <div class="re-meta">Score: 37.3</div>  <div class=re-reason>contacted + 112 days since last touch.</div></div>
+<div class="re-card">  <div class="re-card-top"><span class="re-name">emberretrovintage</span><span class="badge" style="background:#dbeafe;color:#1d4ed8">contacted</span></div>  <div class="re-days">&#x23F0; 148 days silent</div>  <div class="re-meta">Score: 36.7</div>  <div class=re-reason>contacted + 148 days since last touch.</div></div>
+<div class="re-card">  <div class="re-card-top"><span class="re-name">stitchvaultshop</span><span class="badge" style="background:#fef3c7;color:#b45309">warm</span></div>  <div class="re-days">&#x23F0; 114 days silent</div>  <div class="re-meta">Score: 39.2</div>  <div class=re-reason>warm stage + based in Berlin.</div></div>
+<div class="re-card">  <div class="re-card-top"><span class="re-name">fadedgrailstore</span><span class="badge" style="background:#dbeafe;color:#1d4ed8">contacted</span></div>  <div class="re-days">&#x23F0; 114 days silent</div>  <div class="re-meta">Score: 67.0</div>  <div class=re-reason>High spend (£5,270/mo) + contacted + based in Leeds.</div></div>
+<div class="re-card">  <div class="re-card-top"><span class="re-name">archivegrailfinds</span><span class="badge" style="background:#dbeafe;color:#1d4ed8">contacted</span></div>  <div class="re-days">&#x23F0; 117 days silent</div>  <div class="re-meta">Score: 61.6</div>  <div class=re-reason>High spend (£4,670/mo) + contacted + based in New York.</div></div>
+<div class="re-card">  <div class="re-card-top"><span class="re-name">staticshop</span><span class="badge" style="background:#fef3c7;color:#b45309">warm</span></div>  <div class="re-days">&#x23F0; 118 days silent</div>  <div class="re-meta">Score: 74.2</div>  <div class=re-reason>High spend (£4,960/mo) + warm stage + based in Bristol.</div></div>
+<div class="re-card">  <div class="re-card-top"><span class="re-name">driftshop</span><span class="badge" style="background:#dbeafe;color:#1d4ed8">contacted</span></div>  <div class="re-days">&#x23F0; 158 days silent</div>  <div class="re-meta">Score: 66.3</div>  <div class=re-reason>High spend (£5,200/mo) + contacted + based in New York.</div></div>
+<div class="re-card">  <div class="re-card-top"><span class="re-name">sepiaco</span><span class="badge" style="background:#dbeafe;color:#1d4ed8">contacted</span></div>  <div class="re-days">&#x23F0; 109 days silent</div>  <div class="re-meta">Score: 70.0</div>  <div class=re-reason>High spend (£5,610/mo) + contacted + based in La.</div></div>
+<div class="re-card">  <div class="re-card-top"><span class="re-name">stitchx</span><span class="badge" style="background:#dbeafe;color:#1d4ed8">contacted</span></div>  <div class="re-days">&#x23F0; 132 days silent</div>  <div class="re-meta">Score: 37.1</div>  <div class=re-reason>Spend potential (£1,920/mo) + contacted + based in London.</div></div></div>
+  </div>
+</div>
+
+  <div class="funnel-card">
+    <h3>Pipeline Funnel</h3>
+    <div class="funnel-row"><span class="badge funnel-badge" style="background:#e5e7eb;color:#4b5563">new</span><div class="funnel-track"><div class="funnel-fill" style="width:21%;background:#9ca3af"></div></div><span class="funnel-count"><strong>17</strong> <span class="funnel-pct">10%</span></span></div>
+<div class="funnel-row"><span class="badge funnel-badge" style="background:#dbeafe;color:#1d4ed8">contacted</span><div class="funnel-track"><div class="funnel-fill" style="width:54%;background:#60a5fa"></div></div><span class="funnel-count"><strong>43</strong> <span class="funnel-pct">26%</span></span></div>
+<div class="funnel-row"><span class="badge funnel-badge" style="background:#fef3c7;color:#b45309">warm</span><div class="funnel-track"><div class="funnel-fill" style="width:100%;background:#fbbf24"></div></div><span class="funnel-count"><strong>79</strong> <span class="funnel-pct">47%</span></span></div>
+<div class="funnel-row"><span class="badge funnel-badge" style="background:#ede9fe;color:#6d28d9">negotiating</span><div class="funnel-track"><div class="funnel-fill" style="width:16%;background:#a78bfa"></div></div><span class="funnel-count"><strong>13</strong> <span class="funnel-pct">8%</span></span></div>
+<div class="funnel-row"><span class="badge funnel-badge" style="background:#d1fae5;color:#065f46">closed_won</span><div class="funnel-track"><div class="funnel-fill" style="width:7%;background:#34d399"></div></div><span class="funnel-count"><strong>6</strong> <span class="funnel-pct">4%</span></span></div>
+<div class="funnel-row"><span class="badge funnel-badge" style="background:#fee2e2;color:#991b1b">closed_lost</span><div class="funnel-track"><div class="funnel-fill" style="width:11%;background:#f87171"></div></div><span class="funnel-count"><strong>9</strong> <span class="funnel-pct">5%</span></span></div>
+  </div>
+
+  <div class="dual-panel" id="dual-panel">
+  <div class="dual-header" onclick="toggleDual()">
+    <span>&#x1F517; <strong>8 dual-channel leads</strong> — DM + email sequence, no extra DM slots used</span>
+    <span class="dual-toggle" id="dual-toggle">&#9654; Show</span>
+  </div>
+  <div class="dual-body" id="dual-body" style="display:none">
+    <p class="dual-note">These resellers have both an Instagram handle and a valid email address. You can send a DM today (counts against the 40-cap as normal) and run them through a separate email sequence at no extra cost to the DM budget.</p>
+    <div class="dc-grid"><div class="dc-card">  <div class="dc-card-top"><span class="dc-name">staticvintage</span><span class="badge" style="background:#fef3c7;color:#b45309">warm</span></div>  <div class="dc-email">&#9993; marcus@gmail.com</div>  <div class="dc-score">Score: 95.8</div>  <div class=dc-reason>High velocity (183 sales/mo) + High spend (£9,000/mo) + warm stage + 121 days since last t</div></div>
+<div class="dc-card">  <div class="dc-card-top"><span class="dc-name">atticcollective</span><span class="badge" style="background:#fef3c7;color:#b45309">warm</span></div>  <div class="dc-email">&#9993; tom90@outlook.com</div>  <div class="dc-score">Score: 51.5</div>  <div class=dc-reason>Spend £2,340/mo + warm stage + 168 days since last touch.</div></div>
+<div class="dc-card">  <div class="dc-card-top"><span class="dc-name">archiveatticvintage</span><span class="badge" style="background:#fef3c7;color:#b45309">warm</span></div>  <div class="dc-email">&#9993; carlosjanssen79@hotmail.com</div>  <div class="dc-score">Score: 50.5</div>  <div class=dc-reason>Spend £1,870/mo + warm stage + 113 days since last touch.</div></div>
+<div class="dc-card">  <div class="dc-card-top"><span class="dc-name">giltwornarchive</span><span class="badge" style="background:#fef3c7;color:#b45309">warm</span></div>  <div class="dc-email">&#9993; pablokhan50@gmail.com</div>  <div class="dc-score">Score: 49.7</div>  <div class=dc-reason>Spend £1,680/mo + warm stage + 103 days since last touch.</div></div>
+<div class="dc-card">  <div class="dc-card-top"><span class="dc-name">emberarchive</span><span class="badge" style="background:#fef3c7;color:#b45309">warm</span></div>  <div class="dc-email">&#9993; tom73@hotmail.com</div>  <div class="dc-score">Score: 48.8</div>  <div class=dc-reason>warm stage + 168 days since last touch.</div></div>
+<div class="dc-card">  <div class="dc-card-top"><span class="dc-name">y2kvaultcollective</span><span class="badge" style="background:#fef3c7;color:#b45309">warm</span></div>  <div class="dc-email">&#9993; coraokafor35@hotmail.com</div>  <div class="dc-score">Score: 42.9</div>  <div class=dc-reason>warm stage + 160 days since last touch.</div></div>
+<div class="dc-card">  <div class="dc-card-top"><span class="dc-name">vntgcobaltarchive</span><span class="badge" style="background:#fef3c7;color:#b45309">warm</span></div>  <div class="dc-email">&#9993; hugo91@gmail.com</div>  <div class="dc-score">Score: 42.8</div>  <div class=dc-reason>warm stage + 162 days since last touch.</div></div>
+<div class="dc-card">  <div class="dc-card-top"><span class="dc-name">cobaltfadedstore</span><span class="badge" style="background:#fef3c7;color:#b45309">warm</span></div>  <div class="dc-email">&#9993; ineskhan30@yahoo.com</div>  <div class="dc-score">Score: 42.7</div>  <div class=dc-reason>warm stage + 158 days since last touch.</div></div></div>
+  </div>
+</div>
+
+  <div id="tab-dms" class="tab-content active">
+    <div class="tab-header">
+      <h2>DMs Today</h2>
+      <span class="tab-sub">40 queued</span>
+    </div>
+    <div class="cards"><div class="card" data-city="nan" data-lead-id="L0014">
+  <div class="card-head">
+    <div class="card-name-row">
+      <span class="lead-name">stitchmothvintage</span>
+      
+    </div>
+    <div class="card-badges">
+      <span class="badge" style="background:#fef3c7;color:#b45309">warm</span>
+      <span class="score-label">Score: 99.7</span>
+    </div>
+  </div>
+  <div class="score-reason">High velocity (211 sales/mo) + High spend (£9,000/mo) + warm stage + 123 days since last touch.</div>
+    <div class="card-pills">
+    <span class="pill-channel">💬 dm</span>    <span class="pill-action">&#9889; Move toward close — DM</span>
+  </div>
+  <div class="draft-box">
+    <button class="copy-btn" onclick="copyDraft(this)">Copy</button>
+    <pre class="draft-text">Hey @stitchmothvintage — re: &quot;maybe next month...&quot; — ready to put together a first bundle whenever you are! What quantities work best for you? 🙌</pre>
+  </div>
+  <div class="sent-row"><button class="sent-btn" onclick="markSent(this,'L0014')">Mark sent</button></div>
+</div>
+<div class="card" data-city="nan" data-lead-id="L0012">
+  <div class="card-head">
+    <div class="card-name-row">
+      <span class="lead-name">tonicstitchthreads</span>
+      
+    </div>
+    <div class="card-badges">
+      <span class="badge" style="background:#fef3c7;color:#b45309">warm</span>
+      <span class="score-label">Score: 96.6</span>
+    </div>
+  </div>
+  <div class="score-reason">High velocity (189 sales/mo) + High spend (£9,000/mo) + warm stage + 158 days since last touch.</div>
+    <div class="card-pills">
+    <span class="pill-channel">💬 dm</span>    <span class="pill-action">&#9889; Move toward close — DM</span>
+  </div>
+  <div class="draft-box">
+    <button class="copy-btn" onclick="copyDraft(this)">Copy</button>
+    <pre class="draft-text">Hey @tonicstitchthreads — re: &quot;do you take menswear too...&quot; — ready to put together a first bundle whenever you are! What quantities work best for you? 🙌</pre>
+  </div>
+  <div class="sent-row"><button class="sent-btn" onclick="markSent(this,'L0012')">Mark sent</button></div>
+</div>
+<div class="card" data-city="nan" data-lead-id="L0025">
+  <div class="card-head">
+    <div class="card-name-row">
+      <span class="lead-name">staticvintage</span>
+      <span class="pill-dual">&#x1F517; DM+email</span>
+    </div>
+    <div class="card-badges">
+      <span class="badge" style="background:#fef3c7;color:#b45309">warm</span>
+      <span class="score-label">Score: 95.8</span>
+    </div>
+  </div>
+  <div class="score-reason">High velocity (183 sales/mo) + High spend (£9,000/mo) + warm stage + 121 days since last touch.</div>
+    <div class="card-pills">
+    <span class="pill-channel">💬 dm</span>    <span class="pill-action">&#9889; Move toward close — DM</span>
+  </div>
+  <div class="draft-box">
+    <button class="copy-btn" onclick="copyDraft(this)">Copy</button>
+    <pre class="draft-text">Hey @staticvintage — re: &quot;how much for the whole bundle?...&quot; — ready to put together a first bundle whenever you are! What quantities work best for you? 🙌</pre>
+  </div>
+  <div class="sent-row"><button class="sent-btn" onclick="markSent(this,'L0025')">Mark sent</button></div>
+</div>
+<div class="card" data-city="nan" data-lead-id="L0009">
+  <div class="card-head">
+    <div class="card-name-row">
+      <span class="lead-name">cindershop</span>
+      
+    </div>
+    <div class="card-badges">
+      <span class="badge" style="background:#fef3c7;color:#b45309">warm</span>
+      <span class="score-label">Score: 94.2</span>
+    </div>
+  </div>
+  <div class="score-reason">High velocity (172 sales/mo) + High spend (£9,000/mo) + warm stage + 170 days since last touch.</div>
+    <div class="card-pills">
+    <span class="pill-channel">💬 dm</span>    <span class="pill-action">&#9889; Move toward close — DM</span>
+  </div>
+  <div class="draft-box">
+    <button class="copy-btn" onclick="copyDraft(this)">Copy</button>
+    <pre class="draft-text">Hey @cindershop — re: &quot;can you do a call fri?...&quot; — ready to put together a first bundle whenever you are! What quantities work best for you? 🙌</pre>
+  </div>
+  <div class="sent-row"><button class="sent-btn" onclick="markSent(this,'L0009')">Mark sent</button></div>
+</div>
+<div class="card" data-city="nan" data-lead-id="L0033">
+  <div class="card-head">
+    <div class="card-name-row">
+      <span class="lead-name">moththreads</span>
+      
+    </div>
+    <div class="card-badges">
+      <span class="badge" style="background:#dbeafe;color:#1d4ed8">contacted</span>
+      <span class="score-label">Score: 94.0</span>
+    </div>
+  </div>
+  <div class="score-reason">High velocity (206 sales/mo) + High spend (£9,000/mo) + contacted + 112 days since last touch.</div>
+    <div class="card-pills">
+    <span class="pill-channel">💬 dm</span>    <span class="pill-action">&#9889; Follow-up DM</span>
+  </div>
+  <div class="draft-box">
+    <button class="copy-btn" onclick="copyDraft(this)">Copy</button>
+    <pre class="draft-text">Hey @moththreads — just following up on my last message. No pressure at all, but happy to chat if you&#x27;re open to it!</pre>
+  </div>
+  <div class="sent-row"><button class="sent-btn" onclick="markSent(this,'L0033')">Mark sent</button></div>
+</div>
+<div class="card" data-city="nan" data-lead-id="L0096">
+  <div class="card-head">
+    <div class="card-name-row">
+      <span class="lead-name">tonicthrift_uk</span>
+      
+    </div>
+    <div class="card-badges">
+      <span class="badge" style="background:#dbeafe;color:#1d4ed8">contacted</span>
+      <span class="score-label">Score: 93.3</span>
+    </div>
+  </div>
+  <div class="score-reason">High velocity (201 sales/mo) + High spend (£9,000/mo) + contacted + 111 days since last touch.</div>
+    <div class="card-pills">
+    <span class="pill-channel">💬 dm</span>    <span class="pill-action">&#9889; Follow-up DM</span>
+  </div>
+  <div class="draft-box">
+    <button class="copy-btn" onclick="copyDraft(this)">Copy</button>
+    <pre class="draft-text">Hey @tonicthrift_uk — just circling back! You mentioned &quot;do you ship to EU?...&quot; — still happy to chat if the timing is better now 😊</pre>
+  </div>
+  <div class="sent-row"><button class="sent-btn" onclick="markSent(this,'L0096')">Mark sent</button></div>
+</div>
+<div class="card" data-city="nan" data-lead-id="L0055">
+  <div class="card-head">
+    <div class="card-name-row">
+      <span class="lead-name">marrowloomgallery</span>
+      
+    </div>
+    <div class="card-badges">
+      <span class="badge" style="background:#fef3c7;color:#b45309">warm</span>
+      <span class="score-label">Score: 93.1</span>
+    </div>
+  </div>
+  <div class="score-reason">High velocity (164 sales/mo) + High spend (£9,000/mo) + warm stage + 106 days since last touch.</div>
+    <div class="card-pills">
+    <span class="pill-channel">💬 dm</span>    <span class="pill-action">&#9889; Move toward close — DM</span>
+  </div>
+  <div class="draft-box">
+    <button class="copy-btn" onclick="copyDraft(this)">Copy</button>
+    <pre class="draft-text">Hey @marrowloomgallery — re: &quot;maybe next month...&quot; — ready to put together a first bundle whenever you are! What quantities work best for you? 🙌</pre>
+  </div>
+  <div class="sent-row"><button class="sent-btn" onclick="markSent(this,'L0055')">Mark sent</button></div>
+</div>
+<div class="card" data-city="nan" data-lead-id="L0034">
+  <div class="card-head">
+    <div class="card-name-row">
+      <span class="lead-name">vaultstore</span>
+      
+    </div>
+    <div class="card-badges">
+      <span class="badge" style="background:#dbeafe;color:#1d4ed8">contacted</span>
+      <span class="score-label">Score: 92.0</span>
+    </div>
+  </div>
+  <div class="score-reason">High velocity (192 sales/mo) + High spend (£9,000/mo) + contacted + 169 days since last touch.</div>
+    <div class="card-pills">
+    <span class="pill-channel">💬 dm</span>    <span class="pill-action">&#9889; Follow-up DM</span>
+  </div>
+  <div class="draft-box">
+    <button class="copy-btn" onclick="copyDraft(this)">Copy</button>
+    <pre class="draft-text">Hey @vaultstore — just circling back! You mentioned &quot;can you do a call fri?...&quot; — still happy to chat if the timing is better now 😊</pre>
+  </div>
+  <div class="sent-row"><button class="sent-btn" onclick="markSent(this,'L0034')">Mark sent</button></div>
+</div>
+<div class="card" data-city="nan" data-lead-id="L0041">
+  <div class="card-head">
+    <div class="card-name-row">
+      <span class="lead-name">giltvintage</span>
+      
+    </div>
+    <div class="card-badges">
+      <span class="badge" style="background:#dbeafe;color:#1d4ed8">contacted</span>
+      <span class="score-label">Score: 91.9</span>
+    </div>
+  </div>
+  <div class="score-reason">High velocity (191 sales/mo) + High spend (£9,000/mo) + contacted + 105 days since last touch.</div>
+    <div class="card-pills">
+    <span class="pill-channel">💬 dm</span>    <span class="pill-action">&#9889; Follow-up DM</span>
+  </div>
+  <div class="draft-box">
+    <button class="copy-btn" onclick="copyDraft(this)">Copy</button>
+    <pre class="draft-text">Hey @giltvintage — just circling back! You mentioned &quot;what brands do you take?...&quot; — still happy to chat if the timing is better now 😊</pre>
+  </div>
+  <div class="sent-row"><button class="sent-btn" onclick="markSent(this,'L0041')">Mark sent</button></div>
+</div>
+<div class="card" data-city="nan" data-lead-id="L0029">
+  <div class="card-head">
+    <div class="card-name-row">
+      <span class="lead-name">vntg__</span>
+      
+    </div>
+    <div class="card-badges">
+      <span class="badge" style="background:#dbeafe;color:#1d4ed8">contacted</span>
+      <span class="score-label">Score: 91.2</span>
+    </div>
+  </div>
+  <div class="score-reason">High velocity (186 sales/mo) + High spend (£9,000/mo) + contacted + 143 days since last touch.</div>
+    <div class="card-pills">
+    <span class="pill-channel">💬 dm</span>    <span class="pill-action">&#9889; Follow-up DM</span>
+  </div>
+  <div class="draft-box">
+    <button class="copy-btn" onclick="copyDraft(this)">Copy</button>
+    <pre class="draft-text">Hey @vntg__ — just circling back! You mentioned &quot;how does payout work...&quot; — still happy to chat if the timing is better now 😊</pre>
+  </div>
+  <div class="sent-row"><button class="sent-btn" onclick="markSent(this,'L0029')">Mark sent</button></div>
+</div>
+<div class="card" data-city="nan" data-lead-id="L0026">
+  <div class="card-head">
+    <div class="card-name-row">
+      <span class="lead-name">marrowstudio</span>
+      
+    </div>
+    <div class="card-badges">
+      <span class="badge" style="background:#fef3c7;color:#b45309">warm</span>
+      <span class="score-label">Score: 90.0</span>
+    </div>
+  </div>
+  <div class="score-reason">High velocity (142 sales/mo) + High spend (£9,000/mo) + warm stage + 106 days since last touch.</div>
+    <div class="card-pills">
+    <span class="pill-channel">💬 dm</span>    <span class="pill-action">&#9889; Move toward close — DM</span>
+  </div>
+  <div class="draft-box">
+    <button class="copy-btn" onclick="copyDraft(this)">Copy</button>
+    <pre class="draft-text">Hey @marrowstudio — we&#x27;ve had a great chat so far! Keen to get you set up with a first order — what size bundle would work? Happy to be flexible 😊</pre>
+  </div>
+  <div class="sent-row"><button class="sent-btn" onclick="markSent(this,'L0026')">Mark sent</button></div>
+</div>
+<div class="card" data-city="nan" data-lead-id="L0060">
+  <div class="card-head">
+    <div class="card-name-row">
+      <span class="lead-name">cindersupply</span>
+      
+    </div>
+    <div class="card-badges">
+      <span class="badge" style="background:#fef3c7;color:#b45309">warm</span>
+      <span class="score-label">Score: 89.3</span>
+    </div>
+  </div>
+  <div class="score-reason">Velocity 137 sales/mo + High spend (£9,000/mo) + warm stage + 147 days since last touch.</div>
+    <div class="card-pills">
+    <span class="pill-channel">💬 dm</span>    <span class="pill-action">&#9889; Move toward close — DM</span>
+  </div>
+  <div class="draft-box">
+    <button class="copy-btn" onclick="copyDraft(this)">Copy</button>
+    <pre class="draft-text">Hey @cindersupply — re: &quot;how does payout work...&quot; — ready to put together a first bundle whenever you are! What quantities work best for you? 🙌</pre>
+  </div>
+  <div class="sent-row"><button class="sent-btn" onclick="markSent(this,'L0060')">Mark sent</button></div>
+</div>
+<div class="card" data-city="nan" data-lead-id="L0007">
+  <div class="card-head">
+    <div class="card-name-row">
+      <span class="lead-name">retrodenimcollective</span>
+      
+    </div>
+    <div class="card-badges">
+      <span class="badge" style="background:#fef3c7;color:#b45309">warm</span>
+      <span class="score-label">Score: 89.3</span>
+    </div>
+  </div>
+  <div class="score-reason">Velocity 137 sales/mo + High spend (£9,000/mo) + warm stage + 179 days since last touch.</div>
+    <div class="card-pills">
+    <span class="pill-channel">💬 dm</span>    <span class="pill-action">&#9889; Move toward close — DM</span>
+  </div>
+  <div class="draft-box">
+    <button class="copy-btn" onclick="copyDraft(this)">Copy</button>
+    <pre class="draft-text">Hey @retrodenimcollective — we&#x27;ve had a great chat so far! Keen to get you set up with a first order — what size bundle would work? Happy to be flexible 😊</pre>
+  </div>
+  <div class="sent-row"><button class="sent-btn" onclick="markSent(this,'L0007')">Mark sent</button></div>
+</div>
+<div class="card" data-city="nan" data-lead-id="L0050">
+  <div class="card-head">
+    <div class="card-name-row">
+      <span class="lead-name">vaultvntgvintage</span>
+      
+    </div>
+    <div class="card-badges">
+      <span class="badge" style="background:#fef3c7;color:#b45309">warm</span>
+      <span class="score-label">Score: 88.2</span>
+    </div>
+  </div>
+  <div class="score-reason">Velocity 129 sales/mo + High spend (£9,000/mo) + warm stage + 107 days since last touch.</div>
+    <div class="card-pills">
+    <span class="pill-channel">💬 dm</span>    <span class="pill-action">&#9889; Move toward close — DM</span>
+  </div>
+  <div class="draft-box">
+    <button class="copy-btn" onclick="copyDraft(this)">Copy</button>
+    <pre class="draft-text">Hey @vaultvntgvintage — totally get it, no rush. When the timing is right we&#x27;d love to show you what we&#x27;ve got — lots of sellers your size doing really well on Fleek 📦</pre>
+  </div>
+  <div class="sent-row"><button class="sent-btn" onclick="markSent(this,'L0050')">Mark sent</button></div>
+</div>
+<div class="card" data-city="nan" data-lead-id="L0102">
+  <div class="card-head">
+    <div class="card-name-row">
+      <span class="lead-name">relicy2k_uk</span>
+      
+    </div>
+    <div class="card-badges">
+      <span class="badge" style="background:#dbeafe;color:#1d4ed8">contacted</span>
+      <span class="score-label">Score: 87.7</span>
+    </div>
+  </div>
+  <div class="score-reason">High velocity (161 sales/mo) + High spend (£9,000/mo) + contacted + 107 days since last touch.</div>
+    <div class="card-pills">
+    <span class="pill-channel">💬 dm</span>    <span class="pill-action">&#9889; Follow-up DM</span>
+  </div>
+  <div class="draft-box">
+    <button class="copy-btn" onclick="copyDraft(this)">Copy</button>
+    <pre class="draft-text">Hey @relicy2k_uk — just circling back! You mentioned &quot;whats your commission?...&quot; — still happy to chat if the timing is better now 😊</pre>
+  </div>
+  <div class="sent-row"><button class="sent-btn" onclick="markSent(this,'L0102')">Mark sent</button></div>
+</div>
+<div class="card" data-city="nan" data-lead-id="L0061">
+  <div class="card-head">
+    <div class="card-name-row">
+      <span class="lead-name">embermarrowco</span>
+      
+    </div>
+    <div class="card-badges">
+      <span class="badge" style="background:#fef3c7;color:#b45309">warm</span>
+      <span class="score-label">Score: 86.9</span>
+    </div>
+  </div>
+  <div class="score-reason">Velocity 120 sales/mo + High spend (£9,000/mo) + warm stage + 148 days since last touch.</div>
+    <div class="card-pills">
+    <span class="pill-channel">💬 dm</span>    <span class="pill-action">&#9889; Move toward close — DM</span>
+  </div>
+  <div class="draft-box">
+    <button class="copy-btn" onclick="copyDraft(this)">Copy</button>
+    <pre class="draft-text">Hey @embermarrowco — totally get it, no rush. When the timing is right we&#x27;d love to show you what we&#x27;ve got — lots of sellers your size doing really well on Fleek 📦</pre>
+  </div>
+  <div class="sent-row"><button class="sent-btn" onclick="markSent(this,'L0061')">Mark sent</button></div>
+</div>
+<div class="card" data-city="nan" data-lead-id="L0020">
+  <div class="card-head">
+    <div class="card-name-row">
+      <span class="lead-name">sableco</span>
+      
+    </div>
+    <div class="card-badges">
+      <span class="badge" style="background:#fef3c7;color:#b45309">warm</span>
+      <span class="score-label">Score: 86.9</span>
+    </div>
+  </div>
+  <div class="score-reason">Velocity 120 sales/mo + High spend (£9,000/mo) + warm stage + 166 days since last touch.</div>
+    <div class="card-pills">
+    <span class="pill-channel">💬 dm</span>    <span class="pill-action">&#9889; Move toward close — DM</span>
+  </div>
+  <div class="draft-box">
+    <button class="copy-btn" onclick="copyDraft(this)">Copy</button>
+    <pre class="draft-text">Hey @sableco — re: &quot;maybe next month...&quot; — ready to put together a first bundle whenever you are! What quantities work best for you? 🙌</pre>
+  </div>
+  <div class="sent-row"><button class="sent-btn" onclick="markSent(this,'L0020')">Mark sent</button></div>
+</div>
+<div class="card" data-city="nan" data-lead-id="L0031">
+  <div class="card-head">
+    <div class="card-name-row">
+      <span class="lead-name">loomcollective</span>
+      
+    </div>
+    <div class="card-badges">
+      <span class="badge" style="background:#dbeafe;color:#1d4ed8">contacted</span>
+      <span class="score-label">Score: 86.7</span>
+    </div>
+  </div>
+  <div class="score-reason">High velocity (154 sales/mo) + High spend (£9,000/mo) + contacted + 184 days since last touch.</div>
+    <div class="card-pills">
+    <span class="pill-channel">💬 dm</span>    <span class="pill-action">&#9889; Follow-up DM</span>
+  </div>
+  <div class="draft-box">
+    <button class="copy-btn" onclick="copyDraft(this)">Copy</button>
+    <pre class="draft-text">Hey @loomcollective — just circling back! You mentioned &quot;do you ship to EU?...&quot; — still happy to chat if the timing is better now 😊</pre>
+  </div>
+  <div class="sent-row"><button class="sent-btn" onclick="markSent(this,'L0031')">Mark sent</button></div>
+</div>
+<div class="card" data-city="nan" data-lead-id="L0044">
+  <div class="card-head">
+    <div class="card-name-row">
+      <span class="lead-name">plumetonicthreads</span>
+      
+    </div>
+    <div class="card-badges">
+      <span class="badge" style="background:#fef3c7;color:#b45309">warm</span>
+      <span class="score-label">Score: 85.5</span>
+    </div>
+  </div>
+  <div class="score-reason">Velocity 110 sales/mo + High spend (£9,000/mo) + warm stage + 162 days since last touch.</div>
+    <div class="card-pills">
+    <span class="pill-channel">💬 dm</span>    <span class="pill-action">&#9889; Move toward close — DM</span>
+  </div>
+  <div class="draft-box">
+    <button class="copy-btn" onclick="copyDraft(this)">Copy</button>
+    <pre class="draft-text">Hey @plumetonicthreads — re: &quot;send me the bundle list...&quot; — ready to put together a first bundle whenever you are! What quantities work best for you? 🙌</pre>
+  </div>
+  <div class="sent-row"><button class="sent-btn" onclick="markSent(this,'L0044')">Mark sent</button></div>
+</div>
+<div class="card" data-city="nan" data-lead-id="L0036">
+  <div class="card-head">
+    <div class="card-name-row">
+      <span class="lead-name">cobaltvintage</span>
+      
+    </div>
+    <div class="card-badges">
+      <span class="badge" style="background:#dbeafe;color:#1d4ed8">contacted</span>
+      <span class="score-label">Score: 83.2</span>
+    </div>
+  </div>
+  <div class="score-reason">Velocity 129 sales/mo + High spend (£9,000/mo) + contacted + 243 days since last touch.</div>
+    <div class="card-pills">
+    <span class="pill-channel">💬 dm</span>    <span class="pill-action">&#9889; Follow-up DM</span>
+  </div>
+  <div class="draft-box">
+    <button class="copy-btn" onclick="copyDraft(this)">Copy</button>
+    <pre class="draft-text">Hey @cobaltvintage — just circling back! You mentioned &quot;how much for the whole bundle?...&quot; — still happy to chat if the timing is better now 😊</pre>
+  </div>
+  <div class="sent-row"><button class="sent-btn" onclick="markSent(this,'L0036')">Mark sent</button></div>
+</div>
+<div class="card" data-city="nan" data-lead-id="L0138">
+  <div class="card-head">
+    <div class="card-name-row">
+      <span class="lead-name">waxretrothreads</span>
+      
+    </div>
+    <div class="card-badges">
+      <span class="badge" style="background:#fef3c7;color:#b45309">warm</span>
+      <span class="score-label">Score: 82.7</span>
+    </div>
+  </div>
+  <div class="score-reason">Velocity 90 sales/mo + High spend (£9,000/mo) + warm stage + 114 days since last touch.</div>
+    <div class="card-pills">
+    <span class="pill-channel">💬 dm</span>    <span class="pill-action">&#9889; Move toward close — DM</span>
+  </div>
+  <div class="draft-box">
+    <button class="copy-btn" onclick="copyDraft(this)">Copy</button>
+    <pre class="draft-text">Hey @waxretrothreads — re: &quot;maybe next month...&quot; — ready to put together a first bundle whenever you are! What quantities work best for you? 🙌</pre>
+  </div>
+  <div class="sent-row"><button class="sent-btn" onclick="markSent(this,'L0138')">Mark sent</button></div>
+</div>
+<div class="card" data-city="nan" data-lead-id="L0013">
+  <div class="card-head">
+    <div class="card-name-row">
+      <span class="lead-name">reworkedrelic_</span>
+      
+    </div>
+    <div class="card-badges">
+      <span class="badge" style="background:#fef3c7;color:#b45309">warm</span>
+      <span class="score-label">Score: 82.2</span>
+    </div>
+  </div>
+  <div class="score-reason">Velocity 87 sales/mo + High spend (£9,000/mo) + warm stage + 138 days since last touch.</div>
+    <div class="card-pills">
+    <span class="pill-channel">💬 dm</span>    <span class="pill-action">&#9889; Move toward close — DM</span>
+  </div>
+  <div class="draft-box">
+    <button class="copy-btn" onclick="copyDraft(this)">Copy</button>
+    <pre class="draft-text">Hey @reworkedrelic_ — totally get it, no rush. When the timing is right we&#x27;d love to show you what we&#x27;ve got — lots of sellers your size doing really well on Fleek 📦</pre>
+  </div>
+  <div class="sent-row"><button class="sent-btn" onclick="markSent(this,'L0013')">Mark sent</button></div>
+</div>
+<div class="card" data-city="nan" data-lead-id="L0148">
+  <div class="card-head">
+    <div class="card-name-row">
+      <span class="lead-name">heritageretrothreads</span>
+      
+    </div>
+    <div class="card-badges">
+      <span class="badge" style="background:#dbeafe;color:#1d4ed8">contacted</span>
+      <span class="score-label">Score: 81.5</span>
+    </div>
+  </div>
+  <div class="score-reason">Velocity 117 sales/mo + High spend (£9,000/mo) + contacted + 116 days since last touch.</div>
+    <div class="card-pills">
+    <span class="pill-channel">💬 dm</span>    <span class="pill-action">&#9889; Follow-up DM</span>
+  </div>
+  <div class="draft-box">
+    <button class="copy-btn" onclick="copyDraft(this)">Copy</button>
+    <pre class="draft-text">Hey @heritageretrothreads — just following up on my last message. No pressure at all, but happy to chat if you&#x27;re open to it!</pre>
+  </div>
+  <div class="sent-row"><button class="sent-btn" onclick="markSent(this,'L0148')">Mark sent</button></div>
+</div>
+<div class="card" data-city="nan" data-lead-id="L0089">
+  <div class="card-head">
+    <div class="card-name-row">
+      <span class="lead-name">archivesupply</span>
+      
+    </div>
+    <div class="card-badges">
+      <span class="badge" style="background:#dbeafe;color:#1d4ed8">contacted</span>
+      <span class="score-label">Score: 81.3</span>
+    </div>
+  </div>
+  <div class="score-reason">Velocity 116 sales/mo + High spend (£9,000/mo) + contacted + 114 days since last touch.</div>
+    <div class="card-pills">
+    <span class="pill-channel">💬 dm</span>    <span class="pill-action">&#9889; Follow-up DM</span>
+  </div>
+  <div class="draft-box">
+    <button class="copy-btn" onclick="copyDraft(this)">Copy</button>
+    <pre class="draft-text">Hey @archivesupply — just circling back! You mentioned &quot;what brands do you take?...&quot; — still happy to chat if the timing is better now 😊</pre>
+  </div>
+  <div class="sent-row"><button class="sent-btn" onclick="markSent(this,'L0089')">Mark sent</button></div>
+</div>
+<div class="card" data-city="nan" data-lead-id="L0126">
+  <div class="card-head">
+    <div class="card-name-row">
+      <span class="lead-name">staticstitch__</span>
+      
+    </div>
+    <div class="card-badges">
+      <span class="badge" style="background:#fef3c7;color:#b45309">warm</span>
+      <span class="score-label">Score: 79.4</span>
+    </div>
+  </div>
+  <div class="score-reason">High velocity (209 sales/mo) + High spend (£9,000/mo) + warm stage.</div>
+    <div class="card-pills">
+    <span class="pill-channel">💬 dm</span>    <span class="pill-action">&#9889; Move toward close — DM</span>
+  </div>
+  <div class="draft-box">
+    <button class="copy-btn" onclick="copyDraft(this)">Copy</button>
+    <pre class="draft-text">Hey @staticstitch__ — re: &quot;yeah keen, drop details...&quot; — ready to put together a first bundle whenever you are! What quantities work best for you? 🙌</pre>
+  </div>
+  <div class="sent-row"><button class="sent-btn" onclick="markSent(this,'L0126')">Mark sent</button></div>
+</div>
+<div class="card" data-city="nan" data-lead-id="L0069">
+  <div class="card-head">
+    <div class="card-name-row">
+      <span class="lead-name">reworkedreworkedthreads</span>
+      
+    </div>
+    <div class="card-badges">
+      <span class="badge" style="background:#dbeafe;color:#1d4ed8">contacted</span>
+      <span class="score-label">Score: 78.1</span>
+    </div>
+  </div>
+  <div class="score-reason">Velocity 93 sales/mo + High spend (£9,000/mo) + contacted + 110 days since last touch.</div>
+    <div class="card-pills">
+    <span class="pill-channel">💬 dm</span>    <span class="pill-action">&#9889; Follow-up DM</span>
+  </div>
+  <div class="draft-box">
+    <button class="copy-btn" onclick="copyDraft(this)">Copy</button>
+    <pre class="draft-text">Hey @reworkedreworkedthreads — just circling back! You mentioned &quot;yeah keen, drop details...&quot; — still happy to chat if the timing is better now 😊</pre>
+  </div>
+  <div class="sent-row"><button class="sent-btn" onclick="markSent(this,'L0069')">Mark sent</button></div>
+</div>
+<div class="card" data-city="nan" data-lead-id="L0063">
+  <div class="card-head">
+    <div class="card-name-row">
+      <span class="lead-name">thriftco</span>
+      
+    </div>
+    <div class="card-badges">
+      <span class="badge" style="background:#fef3c7;color:#b45309">warm</span>
+      <span class="score-label">Score: 75.6</span>
+    </div>
+  </div>
+  <div class="score-reason">Velocity 40 sales/mo + High spend (£9,000/mo) + warm stage + 117 days since last touch.</div>
+    <div class="card-pills">
+    <span class="pill-channel">💬 dm</span>    <span class="pill-action">&#9889; Move toward close — DM</span>
+  </div>
+  <div class="draft-box">
+    <button class="copy-btn" onclick="copyDraft(this)">Copy</button>
+    <pre class="draft-text">Hey @thriftco — re: &quot;need to think about it...&quot; — ready to put together a first bundle whenever you are! What quantities work best for you? 🙌</pre>
+  </div>
+  <div class="sent-row"><button class="sent-btn" onclick="markSent(this,'L0063')">Mark sent</button></div>
+</div>
+<div class="card" data-city="nan" data-lead-id="L0253">
+  <div class="card-head">
+    <div class="card-name-row">
+      <span class="lead-name">giltgiltgallery</span>
+      
+    </div>
+    <div class="card-badges">
+      <span class="badge" style="background:#dbeafe;color:#1d4ed8">contacted</span>
+      <span class="score-label">Score: 75.0</span>
+    </div>
+  </div>
+  <div class="score-reason">High velocity (213 sales/mo) + High spend (£9,000/mo) + contacted.</div>
+    <div class="card-pills">
+    <span class="pill-channel">💬 dm</span>    <span class="pill-action">&#9889; Follow-up DM</span>
+  </div>
+  <div class="draft-box">
+    <button class="copy-btn" onclick="copyDraft(this)">Copy</button>
+    <pre class="draft-text">Hey @giltgiltgallery — just following up on my last message. No pressure at all, but happy to chat if you&#x27;re open to it!</pre>
+  </div>
+  <div class="sent-row"><button class="sent-btn" onclick="markSent(this,'L0253')">Mark sent</button></div>
+</div>
+<div class="card" data-city="nan" data-lead-id="L0058">
+  <div class="card-head">
+    <div class="card-name-row">
+      <span class="lead-name">prelovedthreads</span>
+      
+    </div>
+    <div class="card-badges">
+      <span class="badge" style="background:#ede9fe;color:#6d28d9">negotiating</span>
+      <span class="score-label">Score: 68.5</span>
+    </div>
+  </div>
+  <div class="score-reason">High velocity (202 sales/mo) + High spend (£9,000/mo) + negotiating.</div>
+    <div class="card-pills">
+    <span class="pill-channel">💬 dm</span>    <span class="pill-action">&#9889; Nudge to close — DM</span>
+  </div>
+  <div class="draft-box">
+    <button class="copy-btn" onclick="copyDraft(this)">Copy</button>
+    <pre class="draft-text">Hey @prelovedthreads — just a nudge! Want to get this over the line for you — any final questions? 🙌</pre>
+  </div>
+  <div class="sent-row"><button class="sent-btn" onclick="markSent(this,'L0058')">Mark sent</button></div>
+</div>
+<div class="card" data-city="nan" data-lead-id="L0095">
+  <div class="card-head">
+    <div class="card-name-row">
+      <span class="lead-name">plumecollective</span>
+      
+    </div>
+    <div class="card-badges">
+      <span class="badge" style="background:#fef3c7;color:#b45309">warm</span>
+      <span class="score-label">Score: 67.8</span>
+    </div>
+  </div>
+  <div class="score-reason">Velocity 45 sales/mo + High spend (£6,440/mo) + warm stage + 133 days since last touch.</div>
+    <div class="card-pills">
+    <span class="pill-channel">💬 dm</span>    <span class="pill-action">&#9889; Move toward close — DM</span>
+  </div>
+  <div class="draft-box">
+    <button class="copy-btn" onclick="copyDraft(this)">Copy</button>
+    <pre class="draft-text">Hey @plumecollective — re: &quot;what brands do you take?...&quot; — ready to put together a first bundle whenever you are! What quantities work best for you? 🙌</pre>
+  </div>
+  <div class="sent-row"><button class="sent-btn" onclick="markSent(this,'L0095')">Mark sent</button></div>
+</div>
+<div class="card" data-city="nan" data-lead-id="L0145">
+  <div class="card-head">
+    <div class="card-name-row">
+      <span class="lead-name">prelovedx</span>
+      
+    </div>
+    <div class="card-badges">
+      <span class="badge" style="background:#fef3c7;color:#b45309">warm</span>
+      <span class="score-label">Score: 64.4</span>
+    </div>
+  </div>
+  <div class="score-reason">Velocity 102 sales/mo + High spend (£9,000/mo) + warm stage.</div>
+    <div class="card-pills">
+    <span class="pill-channel">💬 dm</span>    <span class="pill-action">&#9889; Move toward close — DM</span>
+  </div>
+  <div class="draft-box">
+    <button class="copy-btn" onclick="copyDraft(this)">Copy</button>
+    <pre class="draft-text">Hey @prelovedx — re: &quot;can you do a call fri?...&quot; — ready to put together a first bundle whenever you are! What quantities work best for you? 🙌</pre>
+  </div>
+  <div class="sent-row"><button class="sent-btn" onclick="markSent(this,'L0145')">Mark sent</button></div>
+</div>
+<div class="card" data-city="nan" data-lead-id="L0142">
+  <div class="card-head">
+    <div class="card-name-row">
+      <span class="lead-name">sablecinderstudio</span>
+      
+    </div>
+    <div class="card-badges">
+      <span class="badge" style="background:#fef3c7;color:#b45309">warm</span>
+      <span class="score-label">Score: 63.7</span>
+    </div>
+  </div>
+  <div class="score-reason">Velocity 97 sales/mo + High spend (£9,000/mo) + warm stage.</div>
+    <div class="card-pills">
+    <span class="pill-channel">💬 dm</span>    <span class="pill-action">&#9889; Move toward close — DM</span>
+  </div>
+  <div class="draft-box">
+    <button class="copy-btn" onclick="copyDraft(this)">Copy</button>
+    <pre class="draft-text">Hey @sablecinderstudio — re: &quot;can you do a call fri?...&quot; — ready to put together a first bundle whenever you are! What quantities work best for you? 🙌</pre>
+  </div>
+  <div class="sent-row"><button class="sent-btn" onclick="markSent(this,'L0142')">Mark sent</button></div>
+</div>
+<div class="card" data-city="nan" data-lead-id="L0131">
+  <div class="card-head">
+    <div class="card-name-row">
+      <span class="lead-name">sepiawaxarchive</span>
+      
+    </div>
+    <div class="card-badges">
+      <span class="badge" style="background:#e5e7eb;color:#4b5563">new</span>
+      <span class="score-label">Score: 62.8</span>
+    </div>
+  </div>
+  <div class="score-reason">High velocity (197 sales/mo) + High spend (£9,000/mo) + new lead.</div>
+    <div class="card-pills">
+    <span class="pill-channel">💬 dm</span>    <span class="pill-action">&#9889; Send first DM</span>
+  </div>
+  <div class="draft-box">
+    <button class="copy-btn" onclick="copyDraft(this)">Copy</button>
+    <pre class="draft-text">Hey @sepiawaxarchive — love what you&#x27;ve got listed. We&#x27;re Fleek, a wholesale platform for vintage &amp; secondhand sellers. Do you ever source stock wholesale? Happy to share more if useful 👋</pre>
+  </div>
+  <div class="sent-row"><button class="sent-btn" onclick="markSent(this,'L0131')">Mark sent</button></div>
+</div>
+<div class="card" data-city="nan" data-lead-id="L0118">
+  <div class="card-head">
+    <div class="card-name-row">
+      <span class="lead-name">vntgfinds</span>
+      
+    </div>
+    <div class="card-badges">
+      <span class="badge" style="background:#fef3c7;color:#b45309">warm</span>
+      <span class="score-label">Score: 61.4</span>
+    </div>
+  </div>
+  <div class="score-reason">Spend £5,100/mo + warm stage + 112 days since last touch.</div>
+    <div class="card-pills">
+    <span class="pill-channel">💬 dm</span>    <span class="pill-action">&#9889; Move toward close — DM</span>
+  </div>
+  <div class="draft-box">
+    <button class="copy-btn" onclick="copyDraft(this)">Copy</button>
+    <pre class="draft-text">Hey @vntgfinds — re: &quot;whats your commission?...&quot; — ready to put together a first bundle whenever you are! What quantities work best for you? 🙌</pre>
+  </div>
+  <div class="sent-row"><button class="sent-btn" onclick="markSent(this,'L0118')">Mark sent</button></div>
+</div>
+<div class="card" data-city="nan" data-lead-id="L0093">
+  <div class="card-head">
+    <div class="card-name-row">
+      <span class="lead-name">rummagesupply</span>
+      
+    </div>
+    <div class="card-badges">
+      <span class="badge" style="background:#e5e7eb;color:#4b5563">new</span>
+      <span class="score-label">Score: 60.6</span>
+    </div>
+  </div>
+  <div class="score-reason">High velocity (182 sales/mo) + High spend (£9,000/mo) + new lead.</div>
+    <div class="card-pills">
+    <span class="pill-channel">💬 dm</span>    <span class="pill-action">&#9889; Send first DM</span>
+  </div>
+  <div class="draft-box">
+    <button class="copy-btn" onclick="copyDraft(this)">Copy</button>
+    <pre class="draft-text">Hey @rummagesupply — love what you&#x27;ve got listed. We&#x27;re Fleek, a wholesale platform for vintage &amp; secondhand sellers. Do you ever source stock wholesale? Happy to share more if useful 👋</pre>
+  </div>
+  <div class="sent-row"><button class="sent-btn" onclick="markSent(this,'L0093')">Mark sent</button></div>
+</div>
+<div class="card" data-city="nan" data-lead-id="L0085">
+  <div class="card-head">
+    <div class="card-name-row">
+      <span class="lead-name">relicthreads</span>
+      
+    </div>
+    <div class="card-badges">
+      <span class="badge" style="background:#ede9fe;color:#6d28d9">negotiating</span>
+      <span class="score-label">Score: 59.7</span>
+    </div>
+  </div>
+  <div class="score-reason">Velocity 140 sales/mo + High spend (£9,000/mo) + negotiating.</div>
+    <div class="card-pills">
+    <span class="pill-channel">💬 dm</span>    <span class="pill-action">&#9889; Nudge to close — DM</span>
+  </div>
+  <div class="draft-box">
+    <button class="copy-btn" onclick="copyDraft(this)">Copy</button>
+    <pre class="draft-text">Hey @relicthreads — just checking in. Happy to address any questions before we finalise — what&#x27;s the main thing holding you back? 🙏</pre>
+  </div>
+  <div class="sent-row"><button class="sent-btn" onclick="markSent(this,'L0085')">Mark sent</button></div>
+</div>
+<div class="card" data-city="nan" data-lead-id="L0114">
+  <div class="card-head">
+    <div class="card-name-row">
+      <span class="lead-name">grailstitch__</span>
+      
+    </div>
+    <div class="card-badges">
+      <span class="badge" style="background:#e5e7eb;color:#4b5563">new</span>
+      <span class="score-label">Score: 59.4</span>
+    </div>
+  </div>
+  <div class="score-reason">High velocity (173 sales/mo) + High spend (£9,000/mo) + new lead.</div>
+    <div class="card-pills">
+    <span class="pill-channel">💬 dm</span>    <span class="pill-action">&#9889; Send first DM</span>
+  </div>
+  <div class="draft-box">
+    <button class="copy-btn" onclick="copyDraft(this)">Copy</button>
+    <pre class="draft-text">Hey @grailstitch__ — love what you&#x27;ve got listed. We&#x27;re Fleek, a wholesale platform for vintage &amp; secondhand sellers. Do you ever source stock wholesale? Happy to share more if useful 👋</pre>
+  </div>
+  <div class="sent-row"><button class="sent-btn" onclick="markSent(this,'L0114')">Mark sent</button></div>
+</div>
+<div class="card" data-city="nan" data-lead-id="L0005">
+  <div class="card-head">
+    <div class="card-name-row">
+      <span class="lead-name">giltthrift_</span>
+      
+    </div>
+    <div class="card-badges">
+      <span class="badge" style="background:#fef3c7;color:#b45309">warm</span>
+      <span class="score-label">Score: 56.6</span>
+    </div>
+  </div>
+  <div class="score-reason">Velocity 38 sales/mo + Spend £3,380/mo + warm stage + 152 days since last touch.</div>
+    <div class="card-pills">
+    <span class="pill-channel">💬 dm</span>    <span class="pill-action">&#9889; Move toward close — DM</span>
+  </div>
+  <div class="draft-box">
+    <button class="copy-btn" onclick="copyDraft(this)">Copy</button>
+    <pre class="draft-text">Hey @giltthrift_ — re: &quot;interested but busy this week...&quot; — ready to put together a first bundle whenever you are! What quantities work best for you? 🙌</pre>
+  </div>
+  <div class="sent-row"><button class="sent-btn" onclick="markSent(this,'L0005')">Mark sent</button></div>
+</div>
+<div class="card" data-city="nan" data-lead-id="L0134">
+  <div class="card-head">
+    <div class="card-name-row">
+      <span class="lead-name">toniccollective</span>
+      
+    </div>
+    <div class="card-badges">
+      <span class="badge" style="background:#fef3c7;color:#b45309">warm</span>
+      <span class="score-label">Score: 55.8</span>
+    </div>
+  </div>
+  <div class="score-reason">Spend £3,340/mo + warm stage + 110 days since last touch.</div>
+    <div class="card-pills">
+    <span class="pill-channel">💬 dm</span>    <span class="pill-action">&#9889; Move toward close — DM</span>
+  </div>
+  <div class="draft-box">
+    <button class="copy-btn" onclick="copyDraft(this)">Copy</button>
+    <pre class="draft-text">Hey @toniccollective — we&#x27;ve had a great chat so far! Keen to get you set up with a first order — what size bundle would work? Happy to be flexible 😊</pre>
+  </div>
+  <div class="sent-row"><button class="sent-btn" onclick="markSent(this,'L0134')">Mark sent</button></div>
+</div>
+<div class="card" data-city="nan" data-lead-id="L0081">
+  <div class="card-head">
+    <div class="card-name-row">
+      <span class="lead-name">fadedstaticsupply</span>
+      
+    </div>
+    <div class="card-badges">
+      <span class="badge" style="background:#fef3c7;color:#b45309">warm</span>
+      <span class="score-label">Score: 54.7</span>
+    </div>
+  </div>
+  <div class="score-reason">Velocity 39 sales/mo + Spend £2,770/mo + warm stage + 148 days since last touch.</div>
+    <div class="card-pills">
+    <span class="pill-channel">💬 dm</span>    <span class="pill-action">&#9889; Move toward close — DM</span>
+  </div>
+  <div class="draft-box">
+    <button class="copy-btn" onclick="copyDraft(this)">Copy</button>
+    <pre class="draft-text">Hey @fadedstaticsupply — totally get it, no rush. When the timing is right we&#x27;d love to show you what we&#x27;ve got — lots of sellers your size doing really well on Fleek 📦</pre>
+  </div>
+  <div class="sent-row"><button class="sent-btn" onclick="markSent(this,'L0081')">Mark sent</button></div>
+</div></div>
+  </div>
+
+  <div id="tab-stores" class="tab-content">
+    <div class="tab-header">
+      <h2>Store Outreach</h2>
+      <span class="tab-sub">13 stores</span>
+    </div>
+    <div class="filter-bar">
+      <button class="city-btn active" onclick="filterCity(this,'')">All cities</button>
+      <button class="city-btn" onclick="filterCity(this,'berlin')">Berlin</button><button class="city-btn" onclick="filterCity(this,'bristol')">Bristol</button><button class="city-btn" onclick="filterCity(this,'la')">La</button><button class="city-btn" onclick="filterCity(this,'leeds')">Leeds</button><button class="city-btn" onclick="filterCity(this,'london')">London</button><button class="city-btn" onclick="filterCity(this,'manchester')">Manchester</button><button class="city-btn" onclick="filterCity(this,'new york')">New York</button>
+    </div>
+    <div class="cards" id="store-cards"><div class="card" data-city="bristol" data-lead-id="L0174">
+  <div class="card-head">
+    <div class="card-name-row">
+      <span class="lead-name">staticshop</span>
+      
+    </div>
+    <div class="card-badges">
+      <span class="badge" style="background:#fef3c7;color:#b45309">warm</span>
+      <span class="score-label">Score: 74.2</span>
+    </div>
+  </div>
+  <div class="score-reason">High spend (£4,960/mo) + warm stage + based in Bristol.</div>
+  <div class="re-days">&#x23F0; 118 days since last contact</div>
+  <div class="card-pills">
+    <span class="pill-meta">&#x1F4CD; Bristol</span><span class="pill-channel">✉️ email</span>    <span class="pill-action">&#9889; Book visit or call</span>
+  </div>
+  <div class="draft-box">
+    <button class="copy-btn" onclick="copyDraft(this)">Copy</button>
+    <pre class="draft-text">Hi Lukas,
+
+Great to have been in touch! I&#x27;d love to arrange a visit to Second Collective in Bristol — it&#x27;d be great to show you some of the stock in person and understand what sells best for you.
+
+Would later this week or early next week suit? Happy to suggest a couple of times.
+
+Best,
+Fleek Team</pre>
+  </div>
+</div>
+<div class="card" data-city="la" data-lead-id="L0191">
+  <div class="card-head">
+    <div class="card-name-row">
+      <span class="lead-name">sepiaco</span>
+      
+    </div>
+    <div class="card-badges">
+      <span class="badge" style="background:#dbeafe;color:#1d4ed8">contacted</span>
+      <span class="score-label">Score: 70.0</span>
+    </div>
+  </div>
+  <div class="score-reason">High spend (£5,610/mo) + contacted + based in La.</div>
+  <div class="re-days">&#x23F0; 109 days since last contact</div>
+  <div class="card-pills">
+    <span class="pill-meta">&#x1F4CD; La</span><span class="pill-channel">✉️ email</span>    <span class="pill-action">&#9889; Email or call follow-up</span>
+  </div>
+  <div class="draft-box">
+    <button class="copy-btn" onclick="copyDraft(this)">Copy</button>
+    <pre class="draft-text">Hi Mia,
+
+Following up on my previous message — last time we spoke you mentioned &quot;Thanks, can you email a one-pager?&quot;. Still keen to connect and show you what we have available on Fleek.
+
+Would a quick 15-minute call work this week? I can work around your schedule.
+
+Best,
+Fleek Team</pre>
+  </div>
+</div>
+<div class="card" data-city="leeds" data-lead-id="L0204">
+  <div class="card-head">
+    <div class="card-name-row">
+      <span class="lead-name">fadedgrailstore</span>
+      
+    </div>
+    <div class="card-badges">
+      <span class="badge" style="background:#dbeafe;color:#1d4ed8">contacted</span>
+      <span class="score-label">Score: 67.0</span>
+    </div>
+  </div>
+  <div class="score-reason">High spend (£5,270/mo) + contacted + based in Leeds.</div>
+  <div class="re-days">&#x23F0; 114 days since last contact</div>
+  <div class="card-pills">
+    <span class="pill-meta">&#x1F4CD; Leeds</span><span class="pill-channel">✉️ email</span>    <span class="pill-action">&#9889; Email or call follow-up</span>
+  </div>
+  <div class="draft-box">
+    <button class="copy-btn" onclick="copyDraft(this)">Copy</button>
+    <pre class="draft-text">Hi Liam,
+
+Following up on my previous message — last time we spoke you mentioned &quot;We already sell on Vinted.&quot;. Still keen to connect and show you what we have available on Fleek.
+
+Would a quick 15-minute call work this week? I can work around your schedule.
+
+Best,
+Fleek Team</pre>
+  </div>
+</div>
+<div class="card" data-city="new york" data-lead-id="L0226">
+  <div class="card-head">
+    <div class="card-name-row">
+      <span class="lead-name">driftshop</span>
+      
+    </div>
+    <div class="card-badges">
+      <span class="badge" style="background:#dbeafe;color:#1d4ed8">contacted</span>
+      <span class="score-label">Score: 66.3</span>
+    </div>
+  </div>
+  <div class="score-reason">High spend (£5,200/mo) + contacted + based in New York.</div>
+  <div class="re-days">&#x23F0; 158 days since last contact</div>
+  <div class="card-pills">
+    <span class="pill-meta">&#x1F4CD; New York</span><span class="pill-channel">✉️ email</span>    <span class="pill-action">&#9889; Email or call follow-up</span>
+  </div>
+  <div class="draft-box">
+    <button class="copy-btn" onclick="copyDraft(this)">Copy</button>
+    <pre class="draft-text">Hi Yuki,
+
+Following up on my previous message — last time we spoke you mentioned &quot;Sure, pop in on Thursday.&quot;. Still keen to connect and show you what we have available on Fleek.
+
+Would a quick 15-minute call work this week? I can work around your schedule.
+
+Best,
+Fleek Team</pre>
+  </div>
+</div>
+<div class="card" data-city="new york" data-lead-id="L0228">
+  <div class="card-head">
+    <div class="card-name-row">
+      <span class="lead-name">archivegrailfinds</span>
+      
+    </div>
+    <div class="card-badges">
+      <span class="badge" style="background:#dbeafe;color:#1d4ed8">contacted</span>
+      <span class="score-label">Score: 61.6</span>
+    </div>
+  </div>
+  <div class="score-reason">High spend (£4,670/mo) + contacted + based in New York.</div>
+  <div class="re-days">&#x23F0; 117 days since last contact</div>
+  <div class="card-pills">
+    <span class="pill-meta">&#x1F4CD; New York</span><span class="pill-channel">✉️ email</span>    <span class="pill-action">&#9889; Email or call follow-up</span>
+  </div>
+  <div class="draft-box">
+    <button class="copy-btn" onclick="copyDraft(this)">Copy</button>
+    <pre class="draft-text">Hi Zoe,
+
+Following up on my previous message. Still keen to connect and show you what we have available on Fleek.
+
+Would a quick 15-minute call work this week? I can work around your schedule.
+
+Best,
+Fleek Team</pre>
+  </div>
+</div>
+<div class="card" data-city="new york" data-lead-id="L0234">
+  <div class="card-head">
+    <div class="card-name-row">
+      <span class="lead-name">emberfinds</span>
+      
+    </div>
+    <div class="card-badges">
+      <span class="badge" style="background:#e5e7eb;color:#4b5563">new</span>
+      <span class="score-label">Score: 43.2</span>
+    </div>
+  </div>
+  <div class="score-reason">High spend (£3,730/mo) + new lead + based in New York.</div>
+  <div class="re-days never-contacted">Never contacted</div>
+  <div class="card-pills">
+    <span class="pill-meta">&#x1F4CD; New York</span><span class="pill-channel">✉️ email</span>    <span class="pill-action">&#9889; Send intro email</span>
+  </div>
+  <div class="draft-box">
+    <button class="copy-btn" onclick="copyDraft(this)">Copy</button>
+    <pre class="draft-text">Hi Aisha,
+
+I came across Blue Vault in New York and wanted to reach out. We&#x27;re Fleek — a wholesale platform connecting curated vintage &amp; secondhand stock with independent retailers. Given what you stock, I think there could be a great fit.
+
+Would you be open to a quick call this week to explore? Happy to work around your schedule.
+
+Best,
+Fleek Team</pre>
+  </div>
+</div>
+<div class="card" data-city="berlin" data-lead-id="L0167">
+  <div class="card-head">
+    <div class="card-name-row">
+      <span class="lead-name">stitchvaultshop</span>
+      
+    </div>
+    <div class="card-badges">
+      <span class="badge" style="background:#fef3c7;color:#b45309">warm</span>
+      <span class="score-label">Score: 39.2</span>
+    </div>
+  </div>
+  <div class="score-reason">warm stage + based in Berlin.</div>
+  <div class="re-days">&#x23F0; 114 days since last contact</div>
+  <div class="card-pills">
+    <span class="pill-meta">&#x1F4CD; Berlin</span><span class="pill-channel">✉️ email</span>    <span class="pill-action">&#9889; Book visit or call</span>
+  </div>
+  <div class="draft-box">
+    <button class="copy-btn" onclick="copyDraft(this)">Copy</button>
+    <pre class="draft-text">Hi Pablo,
+
+Great to have been in touch! I&#x27;d love to arrange a visit to Rusty Edit in Berlin — it&#x27;d be great to show you some of the stock in person and understand what sells best for you.
+
+Would later this week or early next week suit? Happy to suggest a couple of times.
+
+Best,
+Fleek Team</pre>
+  </div>
+</div>
+<div class="card" data-city="new york" data-lead-id="L0219">
+  <div class="card-head">
+    <div class="card-name-row">
+      <span class="lead-name">threadbare_</span>
+      
+    </div>
+    <div class="card-badges">
+      <span class="badge" style="background:#ede9fe;color:#6d28d9">negotiating</span>
+      <span class="score-label">Score: 38.1</span>
+    </div>
+  </div>
+  <div class="score-reason">Spend potential (£2,590/mo) + negotiating + based in New York.</div>
+  <div class="re-days">&#x23F0; 114 days since last contact</div>
+  <div class="card-pills">
+    <span class="pill-meta">&#x1F4CD; New York</span><span class="pill-channel">📞 call</span>    <span class="pill-action">&#9889; Call or email — check-in</span>
+  </div>
+  <div class="draft-box">
+    <button class="copy-btn" onclick="copyDraft(this)">Copy</button>
+    <pre class="draft-text">Call prep — Marcus (Corner Vault) [negotiating]
+• Re-introduce Fleek and confirm interest
+• Ask what&#x27;s been selling well and what they&#x27;re struggling to source
+• Present bundle options and pricing
+• Agree a next step (trial order / follow-up date)</pre>
+  </div>
+</div>
+<div class="card" data-city="london" data-lead-id="L0184">
+  <div class="card-head">
+    <div class="card-name-row">
+      <span class="lead-name">stitchx</span>
+      
+    </div>
+    <div class="card-badges">
+      <span class="badge" style="background:#dbeafe;color:#1d4ed8">contacted</span>
+      <span class="score-label">Score: 37.1</span>
+    </div>
+  </div>
+  <div class="score-reason">Spend potential (£1,920/mo) + contacted + based in London.</div>
+  <div class="re-days">&#x23F0; 132 days since last contact</div>
+  <div class="card-pills">
+    <span class="pill-meta">&#x1F4CD; London</span><span class="pill-channel">✉️ email</span>    <span class="pill-action">&#9889; Email or call follow-up</span>
+  </div>
+  <div class="draft-box">
+    <button class="copy-btn" onclick="copyDraft(this)">Copy</button>
+    <pre class="draft-text">Hi Lukas,
+
+Following up on my previous message. Still keen to connect and show you what we have available on Fleek.
+
+Would a quick 15-minute call work this week? I can work around your schedule.
+
+Best,
+Fleek Team</pre>
+  </div>
+</div>
+<div class="card" data-city="la" data-lead-id="L0168">
+  <div class="card-head">
+    <div class="card-name-row">
+      <span class="lead-name">driftstore</span>
+      
+    </div>
+    <div class="card-badges">
+      <span class="badge" style="background:#e5e7eb;color:#4b5563">new</span>
+      <span class="score-label">Score: 34.2</span>
+    </div>
+  </div>
+  <div class="score-reason">Spend potential (£2,720/mo) + new lead + based in La.</div>
+  <div class="re-days never-contacted">Never contacted</div>
+  <div class="card-pills">
+    <span class="pill-meta">&#x1F4CD; La</span><span class="pill-channel">✉️ email</span>    <span class="pill-action">&#9889; Send intro email</span>
+  </div>
+  <div class="draft-box">
+    <button class="copy-btn" onclick="copyDraft(this)">Copy</button>
+    <pre class="draft-text">Hi Yuki,
+
+I came across Rusty Edit in LA and wanted to reach out. We&#x27;re Fleek — a wholesale platform connecting curated vintage &amp; secondhand stock with independent retailers. Given what you stock, I think there could be a great fit.
+
+Would you be open to a quick call this week to explore? Happy to work around your schedule.
+
+Best,
+Fleek Team</pre>
+  </div>
+</div>
+<div class="card" data-city="manchester" data-lead-id="L0175">
+  <div class="card-head">
+    <div class="card-name-row">
+      <span class="lead-name">cinderwaxfinds</span>
+      
+    </div>
+    <div class="card-badges">
+      <span class="badge" style="background:#dbeafe;color:#1d4ed8">contacted</span>
+      <span class="score-label">Score: 27.7</span>
+    </div>
+  </div>
+  <div class="score-reason">contacted + based in Manchester.</div>
+  <div class="re-days never-contacted">Never contacted</div>
+  <div class="card-pills">
+    <span class="pill-meta">&#x1F4CD; Manchester</span><span class="pill-channel">✉️ email</span>    <span class="pill-action">&#9889; Email or call follow-up</span>
+  </div>
+  <div class="draft-box">
+    <button class="copy-btn" onclick="copyDraft(this)">Copy</button>
+    <pre class="draft-text">Hi Priya,
+
+Following up on my previous message — last time we spoke you mentioned &quot;Happy to chat, mornings best.&quot;. Still keen to connect and show you what we have available on Fleek.
+
+Would a quick 15-minute call work this week? I can work around your schedule.
+
+Best,
+Fleek Team</pre>
+  </div>
+</div>
+<div class="card" data-city="london" data-lead-id="L0199">
+  <div class="card-head">
+    <div class="card-name-row">
+      <span class="lead-name">rummageplumeco</span>
+      
+    </div>
+    <div class="card-badges">
+      <span class="badge" style="background:#ede9fe;color:#6d28d9">negotiating</span>
+      <span class="score-label">Score: 26.1</span>
+    </div>
+  </div>
+  <div class="score-reason">negotiating + based in London.</div>
+  <div class="re-days">&#x23F0; 122 days since last contact</div>
+  <div class="card-pills">
+    <span class="pill-meta">&#x1F4CD; London</span><span class="pill-channel">📞 call</span>    <span class="pill-action">&#9889; Call or email — check-in</span>
+  </div>
+  <div class="draft-box">
+    <button class="copy-btn" onclick="copyDraft(this)">Copy</button>
+    <pre class="draft-text">Call prep — Zoe (Vintage Lane) [negotiating]
+• Re-introduce Fleek and confirm interest
+• Ask what&#x27;s been selling well and what they&#x27;re struggling to source
+• Present bundle options and pricing
+• Agree a next step (trial order / follow-up date)</pre>
+  </div>
+</div>
+<div class="card" data-city="bristol" data-lead-id="L0164">
+  <div class="card-head">
+    <div class="card-name-row">
+      <span class="lead-name">motharchivestore</span>
+      
+    </div>
+    <div class="card-badges">
+      <span class="badge" style="background:#e5e7eb;color:#4b5563">new</span>
+      <span class="score-label">Score: 24.6</span>
+    </div>
+  </div>
+  <div class="score-reason">new lead + based in Bristol.</div>
+  <div class="re-days">&#x23F0; 117 days since last contact</div>
+  <div class="card-pills">
+    <span class="pill-meta">&#x1F4CD; Bristol</span><span class="pill-channel">✉️ email</span>    <span class="pill-action">&#9889; Send intro email</span>
+  </div>
+  <div class="draft-box">
+    <button class="copy-btn" onclick="copyDraft(this)">Copy</button>
+    <pre class="draft-text">Hi Hugo,
+
+I came across Golden Emporium in Bristol and wanted to reach out. We&#x27;re Fleek — a wholesale platform connecting curated vintage &amp; secondhand stock with independent retailers. Given what you stock, I think there could be a great fit.
+
+Would you be open to a quick call this week to explore? Happy to work around your schedule.
+
+Best,
+Fleek Team</pre>
+  </div>
+</div></div>
+  </div>
+
+  <div id="tab-visit" class="tab-content">
+    <div class="tab-header">
+      <h2>Visit Planner</h2>
+      <span class="tab-sub">7 cities &middot; 13 stores</span>
+    </div>
+    <div class="visit-summary">&#x1F4CB; 7 cities &middot; 13 stores &middot; £497,280 total annual value</div><div class="city-group"><div class="city-header" onclick="toggleCity('new-york')">  <div class="city-info">    <span class="city-pin">&#x1F4CD;</span>    <span class="city-name">New York</span>    <span class="city-sep">&mdash;</span>    <span class="city-meta">      4 stores      &mdash; £194,280 est. annual value    </span>  </div>  <span class="city-chevron" id="chev-new-york">&#9660; Hide</span></div><div class="city-body" id="city-new-york">  <div class="cards"><div class="card" data-city="new york" data-lead-id="L0226">
+  <div class="card-head">
+    <div class="card-name-row">
+      <span class="lead-name">driftshop</span>
+      
+    </div>
+    <div class="card-badges">
+      <span class="badge" style="background:#dbeafe;color:#1d4ed8">contacted</span>
+      <span class="score-label">Score: 66.3</span>
+    </div>
+  </div>
+  <div class="score-reason">High spend (£5,200/mo) + contacted + based in New York.</div>
+    <div class="card-pills">
+    <span class="pill-meta">&#x1F4CD; New York</span><span class="pill-channel">✉️ email</span>    <span class="pill-action">&#9889; Email or call follow-up</span>
+  </div>
+  <div class="draft-box">
+    <button class="copy-btn" onclick="copyDraft(this)">Copy</button>
+    <pre class="draft-text">Hi Yuki,
+
+Following up on my previous message — last time we spoke you mentioned &quot;Sure, pop in on Thursday.&quot;. Still keen to connect and show you what we have available on Fleek.
+
+Would a quick 15-minute call work this week? I can work around your schedule.
+
+Best,
+Fleek Team</pre>
+  </div>
+</div>
+<div class="card" data-city="new york" data-lead-id="L0228">
+  <div class="card-head">
+    <div class="card-name-row">
+      <span class="lead-name">archivegrailfinds</span>
+      
+    </div>
+    <div class="card-badges">
+      <span class="badge" style="background:#dbeafe;color:#1d4ed8">contacted</span>
+      <span class="score-label">Score: 61.6</span>
+    </div>
+  </div>
+  <div class="score-reason">High spend (£4,670/mo) + contacted + based in New York.</div>
+    <div class="card-pills">
+    <span class="pill-meta">&#x1F4CD; New York</span><span class="pill-channel">✉️ email</span>    <span class="pill-action">&#9889; Email or call follow-up</span>
+  </div>
+  <div class="draft-box">
+    <button class="copy-btn" onclick="copyDraft(this)">Copy</button>
+    <pre class="draft-text">Hi Zoe,
+
+Following up on my previous message. Still keen to connect and show you what we have available on Fleek.
+
+Would a quick 15-minute call work this week? I can work around your schedule.
+
+Best,
+Fleek Team</pre>
+  </div>
+</div>
+<div class="card" data-city="new york" data-lead-id="L0234">
+  <div class="card-head">
+    <div class="card-name-row">
+      <span class="lead-name">emberfinds</span>
+      
+    </div>
+    <div class="card-badges">
+      <span class="badge" style="background:#e5e7eb;color:#4b5563">new</span>
+      <span class="score-label">Score: 43.2</span>
+    </div>
+  </div>
+  <div class="score-reason">High spend (£3,730/mo) + new lead + based in New York.</div>
+    <div class="card-pills">
+    <span class="pill-meta">&#x1F4CD; New York</span><span class="pill-channel">✉️ email</span>    <span class="pill-action">&#9889; Send intro email</span>
+  </div>
+  <div class="draft-box">
+    <button class="copy-btn" onclick="copyDraft(this)">Copy</button>
+    <pre class="draft-text">Hi Aisha,
+
+I came across Blue Vault in New York and wanted to reach out. We&#x27;re Fleek — a wholesale platform connecting curated vintage &amp; secondhand stock with independent retailers. Given what you stock, I think there could be a great fit.
+
+Would you be open to a quick call this week to explore? Happy to work around your schedule.
+
+Best,
+Fleek Team</pre>
+  </div>
+</div>
+<div class="card" data-city="new york" data-lead-id="L0219">
+  <div class="card-head">
+    <div class="card-name-row">
+      <span class="lead-name">threadbare_</span>
+      
+    </div>
+    <div class="card-badges">
+      <span class="badge" style="background:#ede9fe;color:#6d28d9">negotiating</span>
+      <span class="score-label">Score: 38.1</span>
+    </div>
+  </div>
+  <div class="score-reason">Spend potential (£2,590/mo) + negotiating + based in New York.</div>
+    <div class="card-pills">
+    <span class="pill-meta">&#x1F4CD; New York</span><span class="pill-channel">📞 call</span>    <span class="pill-action">&#9889; Call or email — check-in</span>
+  </div>
+  <div class="draft-box">
+    <button class="copy-btn" onclick="copyDraft(this)">Copy</button>
+    <pre class="draft-text">Call prep — Marcus (Corner Vault) [negotiating]
+• Re-introduce Fleek and confirm interest
+• Ask what&#x27;s been selling well and what they&#x27;re struggling to source
+• Present bundle options and pricing
+• Agree a next step (trial order / follow-up date)</pre>
+  </div>
+</div></div></div></div>
+<div class="city-group"><div class="city-header" onclick="toggleCity('la')">  <div class="city-info">    <span class="city-pin">&#x1F4CD;</span>    <span class="city-name">La</span>    <span class="city-sep">&mdash;</span>    <span class="city-meta">      2 stores      &mdash; £99,960 est. annual value    </span>  </div>  <span class="city-chevron" id="chev-la">&#9660; Hide</span></div><div class="city-body" id="city-la">  <div class="cards"><div class="card" data-city="la" data-lead-id="L0191">
+  <div class="card-head">
+    <div class="card-name-row">
+      <span class="lead-name">sepiaco</span>
+      
+    </div>
+    <div class="card-badges">
+      <span class="badge" style="background:#dbeafe;color:#1d4ed8">contacted</span>
+      <span class="score-label">Score: 70.0</span>
+    </div>
+  </div>
+  <div class="score-reason">High spend (£5,610/mo) + contacted + based in La.</div>
+    <div class="card-pills">
+    <span class="pill-meta">&#x1F4CD; La</span><span class="pill-channel">✉️ email</span>    <span class="pill-action">&#9889; Email or call follow-up</span>
+  </div>
+  <div class="draft-box">
+    <button class="copy-btn" onclick="copyDraft(this)">Copy</button>
+    <pre class="draft-text">Hi Mia,
+
+Following up on my previous message — last time we spoke you mentioned &quot;Thanks, can you email a one-pager?&quot;. Still keen to connect and show you what we have available on Fleek.
+
+Would a quick 15-minute call work this week? I can work around your schedule.
+
+Best,
+Fleek Team</pre>
+  </div>
+</div>
+<div class="card" data-city="la" data-lead-id="L0168">
+  <div class="card-head">
+    <div class="card-name-row">
+      <span class="lead-name">driftstore</span>
+      
+    </div>
+    <div class="card-badges">
+      <span class="badge" style="background:#e5e7eb;color:#4b5563">new</span>
+      <span class="score-label">Score: 34.2</span>
+    </div>
+  </div>
+  <div class="score-reason">Spend potential (£2,720/mo) + new lead + based in La.</div>
+    <div class="card-pills">
+    <span class="pill-meta">&#x1F4CD; La</span><span class="pill-channel">✉️ email</span>    <span class="pill-action">&#9889; Send intro email</span>
+  </div>
+  <div class="draft-box">
+    <button class="copy-btn" onclick="copyDraft(this)">Copy</button>
+    <pre class="draft-text">Hi Yuki,
+
+I came across Rusty Edit in LA and wanted to reach out. We&#x27;re Fleek — a wholesale platform connecting curated vintage &amp; secondhand stock with independent retailers. Given what you stock, I think there could be a great fit.
+
+Would you be open to a quick call this week to explore? Happy to work around your schedule.
+
+Best,
+Fleek Team</pre>
+  </div>
+</div></div></div></div>
+<div class="city-group"><div class="city-header" onclick="toggleCity('bristol')">  <div class="city-info">    <span class="city-pin">&#x1F4CD;</span>    <span class="city-name">Bristol</span>    <span class="city-sep">&mdash;</span>    <span class="city-meta">      2 stores      &mdash; £79,200 est. annual value    </span>  </div>  <span class="city-chevron" id="chev-bristol">&#9660; Hide</span></div><div class="city-body" id="city-bristol">  <div class="cards"><div class="card" data-city="bristol" data-lead-id="L0174">
+  <div class="card-head">
+    <div class="card-name-row">
+      <span class="lead-name">staticshop</span>
+      
+    </div>
+    <div class="card-badges">
+      <span class="badge" style="background:#fef3c7;color:#b45309">warm</span>
+      <span class="score-label">Score: 74.2</span>
+    </div>
+  </div>
+  <div class="score-reason">High spend (£4,960/mo) + warm stage + based in Bristol.</div>
+    <div class="card-pills">
+    <span class="pill-meta">&#x1F4CD; Bristol</span><span class="pill-channel">✉️ email</span>    <span class="pill-action">&#9889; Book visit or call</span>
+  </div>
+  <div class="draft-box">
+    <button class="copy-btn" onclick="copyDraft(this)">Copy</button>
+    <pre class="draft-text">Hi Lukas,
+
+Great to have been in touch! I&#x27;d love to arrange a visit to Second Collective in Bristol — it&#x27;d be great to show you some of the stock in person and understand what sells best for you.
+
+Would later this week or early next week suit? Happy to suggest a couple of times.
+
+Best,
+Fleek Team</pre>
+  </div>
+</div>
+<div class="card" data-city="bristol" data-lead-id="L0164">
+  <div class="card-head">
+    <div class="card-name-row">
+      <span class="lead-name">motharchivestore</span>
+      
+    </div>
+    <div class="card-badges">
+      <span class="badge" style="background:#e5e7eb;color:#4b5563">new</span>
+      <span class="score-label">Score: 24.6</span>
+    </div>
+  </div>
+  <div class="score-reason">new lead + based in Bristol.</div>
+    <div class="card-pills">
+    <span class="pill-meta">&#x1F4CD; Bristol</span><span class="pill-channel">✉️ email</span>    <span class="pill-action">&#9889; Send intro email</span>
+  </div>
+  <div class="draft-box">
+    <button class="copy-btn" onclick="copyDraft(this)">Copy</button>
+    <pre class="draft-text">Hi Hugo,
+
+I came across Golden Emporium in Bristol and wanted to reach out. We&#x27;re Fleek — a wholesale platform connecting curated vintage &amp; secondhand stock with independent retailers. Given what you stock, I think there could be a great fit.
+
+Would you be open to a quick call this week to explore? Happy to work around your schedule.
+
+Best,
+Fleek Team</pre>
+  </div>
+</div></div></div></div>
+<div class="city-group"><div class="city-header" onclick="toggleCity('leeds')">  <div class="city-info">    <span class="city-pin">&#x1F4CD;</span>    <span class="city-name">Leeds</span>    <span class="city-sep">&mdash;</span>    <span class="city-meta">      1 store      &mdash; £63,240 est. annual value    </span>  </div>  <span class="city-chevron" id="chev-leeds">&#9660; Hide</span></div><div class="city-body" id="city-leeds">  <div class="cards"><div class="card" data-city="leeds" data-lead-id="L0204">
+  <div class="card-head">
+    <div class="card-name-row">
+      <span class="lead-name">fadedgrailstore</span>
+      
+    </div>
+    <div class="card-badges">
+      <span class="badge" style="background:#dbeafe;color:#1d4ed8">contacted</span>
+      <span class="score-label">Score: 67.0</span>
+    </div>
+  </div>
+  <div class="score-reason">High spend (£5,270/mo) + contacted + based in Leeds.</div>
+    <div class="card-pills">
+    <span class="pill-meta">&#x1F4CD; Leeds</span><span class="pill-channel">✉️ email</span>    <span class="pill-action">&#9889; Email or call follow-up</span>
+  </div>
+  <div class="draft-box">
+    <button class="copy-btn" onclick="copyDraft(this)">Copy</button>
+    <pre class="draft-text">Hi Liam,
+
+Following up on my previous message — last time we spoke you mentioned &quot;We already sell on Vinted.&quot;. Still keen to connect and show you what we have available on Fleek.
+
+Would a quick 15-minute call work this week? I can work around your schedule.
+
+Best,
+Fleek Team</pre>
+  </div>
+</div></div></div></div>
+<div class="city-group"><div class="city-header" onclick="toggleCity('london')">  <div class="city-info">    <span class="city-pin">&#x1F4CD;</span>    <span class="city-name">London</span>    <span class="city-sep">&mdash;</span>    <span class="city-meta">      2 stores      &mdash; £37,920 est. annual value    </span>  </div>  <span class="city-chevron" id="chev-london">&#9660; Hide</span></div><div class="city-body" id="city-london">  <div class="cards"><div class="card" data-city="london" data-lead-id="L0184">
+  <div class="card-head">
+    <div class="card-name-row">
+      <span class="lead-name">stitchx</span>
+      
+    </div>
+    <div class="card-badges">
+      <span class="badge" style="background:#dbeafe;color:#1d4ed8">contacted</span>
+      <span class="score-label">Score: 37.1</span>
+    </div>
+  </div>
+  <div class="score-reason">Spend potential (£1,920/mo) + contacted + based in London.</div>
+    <div class="card-pills">
+    <span class="pill-meta">&#x1F4CD; London</span><span class="pill-channel">✉️ email</span>    <span class="pill-action">&#9889; Email or call follow-up</span>
+  </div>
+  <div class="draft-box">
+    <button class="copy-btn" onclick="copyDraft(this)">Copy</button>
+    <pre class="draft-text">Hi Lukas,
+
+Following up on my previous message. Still keen to connect and show you what we have available on Fleek.
+
+Would a quick 15-minute call work this week? I can work around your schedule.
+
+Best,
+Fleek Team</pre>
+  </div>
+</div>
+<div class="card" data-city="london" data-lead-id="L0199">
+  <div class="card-head">
+    <div class="card-name-row">
+      <span class="lead-name">rummageplumeco</span>
+      
+    </div>
+    <div class="card-badges">
+      <span class="badge" style="background:#ede9fe;color:#6d28d9">negotiating</span>
+      <span class="score-label">Score: 26.1</span>
+    </div>
+  </div>
+  <div class="score-reason">negotiating + based in London.</div>
+    <div class="card-pills">
+    <span class="pill-meta">&#x1F4CD; London</span><span class="pill-channel">📞 call</span>    <span class="pill-action">&#9889; Call or email — check-in</span>
+  </div>
+  <div class="draft-box">
+    <button class="copy-btn" onclick="copyDraft(this)">Copy</button>
+    <pre class="draft-text">Call prep — Zoe (Vintage Lane) [negotiating]
+• Re-introduce Fleek and confirm interest
+• Ask what&#x27;s been selling well and what they&#x27;re struggling to source
+• Present bundle options and pricing
+• Agree a next step (trial order / follow-up date)</pre>
+  </div>
+</div></div></div></div>
+<div class="city-group"><div class="city-header" onclick="toggleCity('berlin')">  <div class="city-info">    <span class="city-pin">&#x1F4CD;</span>    <span class="city-name">Berlin</span>    <span class="city-sep">&mdash;</span>    <span class="city-meta">      1 store      &mdash; £12,360 est. annual value    </span>  </div>  <span class="city-chevron" id="chev-berlin">&#9660; Hide</span></div><div class="city-body" id="city-berlin">  <div class="cards"><div class="card" data-city="berlin" data-lead-id="L0167">
+  <div class="card-head">
+    <div class="card-name-row">
+      <span class="lead-name">stitchvaultshop</span>
+      
+    </div>
+    <div class="card-badges">
+      <span class="badge" style="background:#fef3c7;color:#b45309">warm</span>
+      <span class="score-label">Score: 39.2</span>
+    </div>
+  </div>
+  <div class="score-reason">warm stage + based in Berlin.</div>
+    <div class="card-pills">
+    <span class="pill-meta">&#x1F4CD; Berlin</span><span class="pill-channel">✉️ email</span>    <span class="pill-action">&#9889; Book visit or call</span>
+  </div>
+  <div class="draft-box">
+    <button class="copy-btn" onclick="copyDraft(this)">Copy</button>
+    <pre class="draft-text">Hi Pablo,
+
+Great to have been in touch! I&#x27;d love to arrange a visit to Rusty Edit in Berlin — it&#x27;d be great to show you some of the stock in person and understand what sells best for you.
+
+Would later this week or early next week suit? Happy to suggest a couple of times.
+
+Best,
+Fleek Team</pre>
+  </div>
+</div></div></div></div>
+<div class="city-group"><div class="city-header" onclick="toggleCity('manchester')">  <div class="city-info">    <span class="city-pin">&#x1F4CD;</span>    <span class="city-name">Manchester</span>    <span class="city-sep">&mdash;</span>    <span class="city-meta">      1 store      &mdash; £10,320 est. annual value    </span>  </div>  <span class="city-chevron" id="chev-manchester">&#9660; Hide</span></div><div class="city-body" id="city-manchester">  <div class="cards"><div class="card" data-city="manchester" data-lead-id="L0175">
+  <div class="card-head">
+    <div class="card-name-row">
+      <span class="lead-name">cinderwaxfinds</span>
+      
+    </div>
+    <div class="card-badges">
+      <span class="badge" style="background:#dbeafe;color:#1d4ed8">contacted</span>
+      <span class="score-label">Score: 27.7</span>
+    </div>
+  </div>
+  <div class="score-reason">contacted + based in Manchester.</div>
+    <div class="card-pills">
+    <span class="pill-meta">&#x1F4CD; Manchester</span><span class="pill-channel">✉️ email</span>    <span class="pill-action">&#9889; Email or call follow-up</span>
+  </div>
+  <div class="draft-box">
+    <button class="copy-btn" onclick="copyDraft(this)">Copy</button>
+    <pre class="draft-text">Hi Priya,
+
+Following up on my previous message — last time we spoke you mentioned &quot;Happy to chat, mornings best.&quot;. Still keen to connect and show you what we have available on Fleek.
+
+Would a quick 15-minute call work this week? I can work around your schedule.
+
+Best,
+Fleek Team</pre>
+  </div>
+</div></div></div></div>
+  </div>
+
+</main>
+</div>
+
+<script>
+function showTab(name, btn) {
+  document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  btn.classList.add('active');
+}
+
+function filterCity(btn, city) {
+  document.querySelectorAll('#store-cards .card').forEach(card => {
+    card.classList.toggle('hidden', !(!city || card.dataset.city === city));
+  });
+  document.querySelectorAll('.city-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+}
+
+function toggleReengage() {
+  const body = document.getElementById('reengage-body');
+  const toggle = document.getElementById('reengage-toggle');
+  const hidden = body.style.display === 'none';
+  body.style.display = hidden ? '' : 'none';
+  toggle.innerHTML = hidden ? '&#9660; Hide' : '&#9654; Show';
+}
+
+function toggleDual() {
+  const body = document.getElementById('dual-body');
+  const toggle = document.getElementById('dual-toggle');
+  const hidden = body.style.display === 'none';
+  body.style.display = hidden ? '' : 'none';
+  toggle.innerHTML = hidden ? '&#9660; Hide' : '&#9654; Show';
+}
+
+function toggleCity(id) {
+  const body = document.getElementById('city-' + id);
+  const chev = document.getElementById('chev-' + id);
+  const hidden = body.style.display === 'none';
+  body.style.display = hidden ? '' : 'none';
+  chev.innerHTML = hidden ? '&#9660; Hide' : '&#9654; Show';
+}
+
+function copyDraft(btn) {
+  const text = btn.nextElementSibling.textContent;
+  const done = () => {
+    btn.textContent = 'Copied!';
+    btn.classList.add('copied');
+    setTimeout(() => { btn.textContent = 'Copy'; btn.classList.remove('copied'); }, 1600);
+  };
+  if (navigator.clipboard) {
+    navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopy(text, done));
+  } else {
+    fallbackCopy(text, done);
+  }
+}
+
+function fallbackCopy(text, cb) {
+  const ta = document.createElement('textarea');
+  ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+  document.body.appendChild(ta); ta.focus(); ta.select();
+  try { document.execCommand('copy'); cb(); } catch(e) {}
+  document.body.removeChild(ta);
+}
+
+// ── Mark as sent ──────────────────────────────────────────────────
+const SENT_KEY = 'fleek_sent_2026-06-12';
+
+function applySentState(btn, card) {
+  btn.textContent = 'Sent ✓';
+  btn.classList.add('sent');
+  card.classList.add('sent-card');
+}
+
+function markSent(btn, leadId) {
+  const card = btn.closest('.card');
+  const ids = JSON.parse(localStorage.getItem(SENT_KEY) || '[]');
+  if (!ids.includes(leadId)) {
+    ids.push(leadId);
+    localStorage.setItem(SENT_KEY, JSON.stringify(ids));
+  }
+  applySentState(btn, card);
+  updateSentCounter();
+}
+
+function updateSentCounter() {
+  const ids = JSON.parse(localStorage.getItem(SENT_KEY) || '[]');
+  document.getElementById('sent-count').textContent = ids.length;
+}
+
+function exportSent() {
+  const ids = JSON.parse(localStorage.getItem(SENT_KEY) || '[]');
+  const blob = new Blob([JSON.stringify(ids, null, 2)], {type: 'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'sent_today.json';
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+function initSent() {
+  const ids = JSON.parse(localStorage.getItem(SENT_KEY) || '[]');
+  ids.forEach(id => {
+    const card = document.querySelector('.card[data-lead-id="' + id + '"]');
+    if (!card) return;
+    const btn = card.querySelector('.sent-btn');
+    if (btn) applySentState(btn, card);
+  });
+  updateSentCounter();
+}
+
+initSent();
+</script>
+</body>
+</html>
