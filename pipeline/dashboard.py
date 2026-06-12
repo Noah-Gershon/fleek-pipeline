@@ -138,13 +138,15 @@ def _reengage_section(df: pd.DataFrame, today_dt: datetime) -> str:
     sort_col = "priority_score" if "priority_score" in re_df.columns else "visit_priority"
     re_df = re_df.sort_values(sort_col, ascending=False, na_position="last")
     count = len(re_df)
+    re_value = float(re_df["est_monthly_spend_gbp"].fillna(0).sum()) * 12 if "est_monthly_spend_gbp" in re_df.columns else 0.0
+    re_value_str = _fmt_gbp(re_value)
     cards = "\n".join(
         _reengage_card(row, _days_since(row.get("last_touch_date"), today_dt))
         for _, row in re_df.iterrows()
     )
     return f"""<div class="reengage-panel" id="reengage-panel">
   <div class="reengage-header" onclick="toggleReengage()">
-    <span>&#x1F525; <strong>{count} warm lead{"s" if count != 1 else ""} gone quiet</strong> — re-engage today</span>
+    <span>&#x1F525; <strong>{count} warm lead{"s" if count != 1 else ""} gone quiet</strong> — re-engage today &nbsp;<span class="re-value">{re_value_str} est. value at risk</span></span>
     <span class="reengage-toggle" id="reengage-toggle">&#9660; Hide</span>
   </div>
   <div class="reengage-body" id="reengage-body">
@@ -527,6 +529,7 @@ main {{ flex: 1; padding: 26px 30px; overflow-y: auto; min-width: 0; }}
 }}
 .reengage-header:hover {{ background: #fde68a; }}
 .reengage-toggle {{ font-size: 0.78rem; color: #b45309; font-weight: 600; }}
+.re-value {{ font-size: 0.78rem; color: #b45309; font-weight: 600; opacity: 0.85; }}
 .reengage-body {{ padding: 16px 18px; }}
 .re-grid {{ display: grid; grid-template-columns: repeat(auto-fill, minmax(240px,1fr)); gap: 10px; }}
 .re-card {{ background: #fff; border: 1px solid #fde68a; border-radius: 8px; padding: 12px 14px; }}
