@@ -25,10 +25,32 @@ from pathlib import Path
 logger = logging.getLogger(__name__)
 
 STATE_FILE = Path("output/state.json")
+SENT_FILE  = Path("output/sent_today.json")
+
+
+def _merge_sent_file(state: dict) -> dict:
+    """If sent_today.json exists, merge its IDs into contacted_ids then delete it."""
+    if not SENT_FILE.exists():
+        return state
+    try:
+        with SENT_FILE.open("r") as f:
+            sent_ids = json.load(f)
+        contacted = set(state.get("contacted_ids", []))
+        new_ids = [i for i in sent_ids if i not in contacted]
+        contacted.update(new_ids)
+        state["contacted_ids"] = sorted(contacted)
+        SENT_FILE.unlink()
+        logger.info(
+            "Merged %d IDs from sent_today.json into contacted_ids; file deleted",
+            len(new_ids),
+        )
+    except (json.JSONDecodeError, IOError) as e:
+        logger.warning("Could not read sent_today.json (%s) — skipping", e)
+    return state
 
 
 def _load_state() -> dict:
-    """Load existing state, or return a blank state if none exists."""
+    """Load existing state, merge any sent_today.json, or return a blank state."""
     if STATE_FILE.exists():
         try:
             with STATE_FILE.open("r") as f:
@@ -39,11 +61,11 @@ def _load_state() -> dict:
                 len(state.get("contacted_ids", [])),
                 len(state.get("processed_ids", [])),
             )
-            return state
+            return _merge_sent_file(state)
         except (json.JSONDecodeError, IOError) as e:
             logger.warning("Could not read state file (%s) — starting fresh", e)
 
-    return {"last_run": None, "contacted_ids": [], "processed_ids": []}
+    return _merge_sent_file({"last_run": None, "contacted_ids": [], "processed_ids": []})
 
 
 def _save_state(state: dict) -> None:

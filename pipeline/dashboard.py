@@ -275,7 +275,7 @@ def _visit_planner_html(store_df: pd.DataFrame) -> str:
 
 # ── Lead cards ────────────────────────────────────────────────────────────────
 
-def _lead_card(row: pd.Series) -> str:
+def _lead_card(row: pd.Series, show_sent_btn: bool = False) -> str:
     handle = str(row.get("handle") or "")
     store_name = str(row.get("store_name") or "")
     lead_id = str(row.get("lead_id") or "")
@@ -307,9 +307,16 @@ def _lead_card(row: pd.Series) -> str:
         if channel and channel != "none" else ""
     )
     score_reason_html = f'<div class="score-reason">{reason}</div>' if reason else ""
+    sent_btn_html = (
+        f'  <div class="sent-row">'
+        f'<button class="sent-btn" onclick="markSent(this,\'{html.escape(lead_id)}\')">Mark sent</button>'
+        f'</div>\n'
+        if show_sent_btn else ""
+    )
 
     return (
-        f'<div class="card" data-city="{html.escape(str(row.get("city_cluster") or ""))}">\n'
+        f'<div class="card" data-city="{html.escape(str(row.get("city_cluster") or ""))}"'
+        f' data-lead-id="{html.escape(lead_id)}">\n'
         f'  <div class="card-head">\n'
         f'    <div class="card-name-row">\n'
         f'      <span class="lead-name">{name}</span>\n'
@@ -329,6 +336,7 @@ def _lead_card(row: pd.Series) -> str:
         f'    <button class="copy-btn" onclick="copyDraft(this)">Copy</button>\n'
         f'    <pre class="draft-text">{draft}</pre>\n'
         f'  </div>\n'
+        f'{sent_btn_html}'
         f'</div>'
     )
 
@@ -370,7 +378,7 @@ def build_dashboard(
     if not dm_df.empty and "priority_score" in dm_df.columns:
         dm_df = dm_df.sort_values("priority_score", ascending=False)
     dm_cards = (
-        "\n".join(_lead_card(r) for _, r in dm_df.iterrows())
+        "\n".join(_lead_card(r, show_sent_btn=True) for _, r in dm_df.iterrows())
         if not dm_df.empty else "<p class='empty'>No DMs queued today.</p>"
     )
 
@@ -635,6 +643,30 @@ main {{ flex: 1; padding: 26px 30px; overflow-y: auto; min-width: 0; }}
   white-space: pre-wrap; word-break: break-word; line-height: 1.55; padding-right: 56px; margin: 0;
 }}
 
+/* ── Mark as sent ────────────────────────────────────────────────── */
+.sent-row {{ display: flex; justify-content: flex-end; margin-top: 8px; }}
+.sent-btn {{
+  font-size: 0.69rem; font-weight: 600;
+  background: #f3f4f6; color: #6b7280;
+  border: 1px solid #e5e7eb; border-radius: 5px;
+  padding: 3px 9px; cursor: pointer;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+}}
+.sent-btn:hover {{ background: #e5e7eb; color: #374151; }}
+.sent-btn.sent {{ background: #d1fae5; color: #065f46; border-color: #6ee7b7; cursor: default; }}
+.card.sent-card {{ border-color: #6ee7b7; box-shadow: 0 0 0 1.5px #6ee7b7 inset; }}
+.sent-stat span {{ color: #34d399; }}
+.sent-stat strong {{ color: #34d399; }}
+.export-btn {{
+  width: 100%; margin-top: 8px;
+  background: #2a2e38; color: #9ca3af;
+  border: 1px solid #374151; border-radius: 6px;
+  padding: 6px 10px; font-size: 0.76rem;
+  cursor: pointer; text-align: left;
+  transition: background 0.12s, color 0.12s;
+}}
+.export-btn:hover {{ background: #374151; color: #f3f4f6; }}
+
 /* ── City filter (Store Outreach tab) ────────────────────────────── */
 .filter-bar {{ display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 18px; }}
 .city-btn {{
@@ -693,6 +725,8 @@ main {{ flex: 1; padding: 26px 30px; overflow-y: auto; min-width: 0; }}
   {reengage_stat}
   {dual_stat}
   {day2_stat}
+  <div class="stat sent-stat"><span>DMs sent today</span><strong><span id="sent-count">0</span>&thinsp;/&thinsp;{dms_today}</strong></div>
+  <button class="export-btn" onclick="exportSent()">&#11015; Export sent list</button>
   <div class="nav-label">Views</div>
   <button class="tab-btn active" onclick="showTab('dms',this)">&#128172; DMs Today</button>
   <button class="tab-btn" onclick="showTab('stores',this)">&#9993;&#65039; Store Outreach</button>
@@ -802,6 +836,54 @@ function fallbackCopy(text, cb) {{
   try {{ document.execCommand('copy'); cb(); }} catch(e) {{}}
   document.body.removeChild(ta);
 }}
+
+// ── Mark as sent ──────────────────────────────────────────────────
+const SENT_KEY = 'fleek_sent_{today_str}';
+
+function applySentState(btn, card) {{
+  btn.textContent = 'Sent ✓';
+  btn.classList.add('sent');
+  card.classList.add('sent-card');
+}}
+
+function markSent(btn, leadId) {{
+  const card = btn.closest('.card');
+  const ids = JSON.parse(localStorage.getItem(SENT_KEY) || '[]');
+  if (!ids.includes(leadId)) {{
+    ids.push(leadId);
+    localStorage.setItem(SENT_KEY, JSON.stringify(ids));
+  }}
+  applySentState(btn, card);
+  updateSentCounter();
+}}
+
+function updateSentCounter() {{
+  const ids = JSON.parse(localStorage.getItem(SENT_KEY) || '[]');
+  document.getElementById('sent-count').textContent = ids.length;
+}}
+
+function exportSent() {{
+  const ids = JSON.parse(localStorage.getItem(SENT_KEY) || '[]');
+  const blob = new Blob([JSON.stringify(ids, null, 2)], {{type: 'application/json'}});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'sent_today.json';
+  a.click();
+  URL.revokeObjectURL(a.href);
+}}
+
+function initSent() {{
+  const ids = JSON.parse(localStorage.getItem(SENT_KEY) || '[]');
+  ids.forEach(id => {{
+    const card = document.querySelector('.card[data-lead-id="' + id + '"]');
+    if (!card) return;
+    const btn = card.querySelector('.sent-btn');
+    if (btn) applySentState(btn, card);
+  }});
+  updateSentCounter();
+}}
+
+initSent();
 </script>
 </body>
 </html>"""
