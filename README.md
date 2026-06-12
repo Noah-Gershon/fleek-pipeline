@@ -90,3 +90,7 @@ This pipeline has all three:
 3. **Decision logic** — The scoring formula, stage machine, and objection detection are all decisions that would otherwise require a rep to make manually for every lead, every day.
 
 The result: our BDRs run one command and get a prioritised, ready-to-send message queue — not a report they then have to interpret.
+
+---
+
+*Maintained by the Fleek GTM acquisition team.*
