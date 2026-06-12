@@ -108,14 +108,14 @@ def main():
     print(f"✓ £{total_pipeline_value:,.0f} in estimated annual pipeline value across active leads")
 
     # 6. Save runsheet CSV
-    runsheet_path = OUTPUT_DIR / f"runsheet_{today_str}.csv"
+    runsheet_path = OUTPUT_DIR / "runsheet.csv"
     # Only include columns that actually exist in the dataframe
     cols_present = [c for c in RUNSHEET_COLS if c in df.columns]
     df[cols_present].to_csv(runsheet_path, index=False)
     print(f"✓ Runsheet saved to {runsheet_path}")
 
     # 7. Save dashboard HTML
-    dashboard_path = OUTPUT_DIR / f"dashboard_{today_str}.html"
+    dashboard_path = OUTPUT_DIR / "dashboard.html"
     build_dashboard(df, dashboard_path, today_str, pipeline_value_total=total_pipeline_value)
     print(f"✓ Dashboard saved to {dashboard_path}")
 
