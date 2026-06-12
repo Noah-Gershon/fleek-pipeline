@@ -277,7 +277,8 @@ def _visit_planner_html(store_df: pd.DataFrame) -> str:
 
 # ── Lead cards ────────────────────────────────────────────────────────────────
 
-def _lead_card(row: pd.Series, show_sent_btn: bool = False) -> str:
+def _lead_card(row: pd.Series, show_sent_btn: bool = False,
+               show_last_contact: bool = False, today_dt: datetime | None = None) -> str:
     handle = str(row.get("handle") or "")
     store_name = str(row.get("store_name") or "")
     lead_id = str(row.get("lead_id") or "")
@@ -309,6 +310,15 @@ def _lead_card(row: pd.Series, show_sent_btn: bool = False) -> str:
         if channel and channel != "none" else ""
     )
     score_reason_html = f'<div class="score-reason">{reason}</div>' if reason else ""
+
+    last_contact_html = ""
+    if show_last_contact:
+        days = _days_since(row.get("last_touch_date"), today_dt or datetime.today())
+        if days is not None:
+            last_contact_html = f'<div class="re-days">&#x23F0; {days} day{"s" if days != 1 else ""} since last contact</div>\n'
+        else:
+            last_contact_html = '<div class="re-days never-contacted">Never contacted</div>\n'
+
     sent_btn_html = (
         f'  <div class="sent-row">'
         f'<button class="sent-btn" onclick="markSent(this,\'{html.escape(lead_id)}\')">Mark sent</button>'
@@ -330,6 +340,7 @@ def _lead_card(row: pd.Series, show_sent_btn: bool = False) -> str:
         f'    </div>\n'
         f'  </div>\n'
         f'  {score_reason_html}\n'
+        f'  {last_contact_html}'
         f'  <div class="card-pills">\n'
         f'    {city_pill}{channel_pill}'
         f'    <span class="pill-action">&#9889; {action}</span>\n'
@@ -404,7 +415,7 @@ def build_dashboard(
         for c in cities
     )
     store_cards = (
-        "\n".join(_lead_card(r) for _, r in store_df.iterrows())
+        "\n".join(_lead_card(r, show_last_contact=True, today_dt=today_dt) for _, r in store_df.iterrows())
         if not store_df.empty else "<p class='empty'>No store outreach queued.</p>"
     )
 
@@ -536,6 +547,7 @@ main {{ flex: 1; padding: 26px 30px; overflow-y: auto; min-width: 0; }}
 .re-card-top {{ display: flex; align-items: center; gap: 7px; margin-bottom: 6px; flex-wrap: wrap; }}
 .re-name {{ font-weight: 700; font-size: 0.88rem; }}
 .re-days {{ font-size: 0.8rem; font-weight: 600; color: #b45309; margin-bottom: 3px; }}
+.re-days.never-contacted {{ color: #d97706; font-weight: 500; }}
 .re-meta {{ font-size: 0.76rem; color: #9ca3af; margin-bottom: 3px; }}
 .re-reason {{ font-size: 0.75rem; color: #6b7280; line-height: 1.4; margin-top: 4px; }}
 
