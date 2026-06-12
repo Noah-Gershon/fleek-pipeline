@@ -47,6 +47,22 @@ def _first_name(contact_name) -> str:
     return str(contact_name).strip().split()[0]
 
 
+# ── Message drafting — v1 vs v2 ──────────────────────────────────────────────
+#
+# v1 (current): personalised string templates. Each function below receives
+# structured fields (handle, stage, last_inbound_text, city, etc.) and
+# interpolates them into a fixed-shape message. Fast, deterministic, zero
+# external dependencies — good enough to ship and validate the workflow.
+#
+# v2 (next): replace each _dm_* and _email_* function with a single Claude API
+# call. The full lead context (handle, stage, score_reason, last_inbound_text,
+# follower count, city, objection flag) is passed as a structured prompt and
+# the model returns a ready-to-send message. This unlocks genuinely dynamic
+# personalisation — referencing the lead's actual product range, reacting to
+# the specific wording of their last reply — without any template maintenance.
+# The call would live in a thin wrapper here; everything upstream and downstream
+# stays identical.
+#
 # ── DM drafts (resellers) ─────────────────────────────────────────────────────
 
 def _dm_new(handle: str) -> str:

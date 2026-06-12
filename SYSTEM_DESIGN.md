@@ -79,3 +79,13 @@ Every step in the loop is automated. There are no manual decisions between loadi
 The 40 DM cap is a platform constraint, not a pipeline constraint. Instagram limits any single account to roughly 40 outbound DMs per day. At 30,000 leads, we add accounts — one per city, or one per market (UK, US, EU). The pipeline already outputs a `city_cluster` column and a Visit Planner tab precisely so leads can be segmented geographically. Each regional account runs the same pipeline against its own lead slice, with independent state tracking.
 
 The one thing that changes upstream is lead sourcing. At our current volume, a manual export is fine. At 30,000, sourcing needs to be automated — scrapers, enrichment APIs, or data partnerships feeding the pipeline directly. Once leads are flowing in continuously, the rest of the system handles them without modification.
+
+---
+
+## Roadmap
+
+**v2 message generation via LLM API (`actions.py`).** The current message drafting functions use personalised string templates — fast and deterministic, but capped in quality. v2 replaces them with a Claude API call: full lead context (stage, score reason, last inbound text, objection flag, city, product signals) is passed as a structured prompt and the model returns a ready-to-send message. No changes required anywhere else in the pipeline — the swap is entirely contained inside `actions.py`.
+
+**Scoring weight recalibration after 30 days of conversion data.** The current scoring weights in `score.py` (follower count, spend estimate, staleness, engagement signals) were set from first principles. Once we have 30 days of conversion outcomes — which leads actually bought, at what value — we can measure which signals actually predicted conversion and adjust the weights accordingly. This is a one-time recalibration per market, then repeated quarterly.
+
+**CRM sync downstream of `state.py`.** After `state.py` writes `state.json`, the same contact and stage data should be pushed directly to the team's CRM (HubSpot, Salesforce, or Notion). This closes the loop between pipeline output and the record of truth the team works from daily — no manual entry, no spreadsheet drift. The integration point is clean: a new module called after `update_state()` in `run.py`, reading the same DataFrame.
